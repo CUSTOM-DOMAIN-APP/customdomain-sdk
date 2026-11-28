@@ -1,7 +1,7 @@
 /**
  * The HTTP core of customdomain-js: one function every SDK call to the API goes through.
  *
- * It adds the API date header, a per call timeout, an abort signal, retries with backoff and jitter
+ * It adds the API date header, the SDK's own name and version (VR12), a per call timeout, an abort signal, retries with backoff and jitter
  * (honouring Retry-After), an Idempotency-Key that stays the same across retries, and the request id
  * on a thrown error. It also holds `CustomDomainError`, which index.ts re-exports.
  * Keep it free of DOM and of imports from index.ts so it stays small and testable on its own.
@@ -12,6 +12,12 @@ export const API_VERSION = "2026-11-22";
 
 /** Header that names the API date. */
 export const API_VERSION_HEADER = "CustomDomain-Version";
+/** This release's version. A test keeps it equal to package.json, so a release bump must change it too. */
+export const SDK_VERSION = "0.6.0";
+/** Header that names the SDK and its version, so the API can count old installs (a browser keeps the User-Agent). */
+export const SDK_HEADER = "X-CustomDomain-SDK";
+/** What the SDK sends in `SDK_HEADER`. */
+export const SDK_CLIENT = `customdomain-js/${SDK_VERSION}`;
 /** Header that makes a retried write safe. */
 export const IDEMPOTENCY_HEADER = "Idempotency-Key";
 /** Response header that carries the id of a request, for support. */
@@ -86,6 +92,8 @@ export interface ClientOptions {
   retries?: number;
   /** The API date sent as `CustomDomain-Version`. `null` sends no date. Defaults to the date this release was built against. */
   apiVersion?: string | null;
+  /** Send `X-CustomDomain-SDK` (this SDK's name and version). Default `true`; `false` for a server older than the one that allows it. */
+  sdkHeader?: boolean;
   /** Base of the retry backoff in milliseconds (default 500, doubling per retry, with jitter). */
   retryBaseMs?: number;
 }
@@ -237,6 +245,7 @@ export async function sendJson(args: SendArgs): Promise<any> {
     authorization: `Bearer ${args.token}`,
   };
   if (apiVersion) headers[API_VERSION_HEADER] = apiVersion;
+  if (defaults.sdkHeader !== false) headers[SDK_HEADER] = SDK_CLIENT;
   if (idempotencyKey) headers[IDEMPOTENCY_HEADER] = idempotencyKey;
 
   // A call that can change something is only sent again when it carries an Idempotency-Key.
