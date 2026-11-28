@@ -27,7 +27,7 @@ verification and ACME certificate issuance happen server side.
   `customdomain:request-close`, `customdomain:doc-click`, `customdomain:open-url`, `customdomain:pane`,
   `customdomain:review`, `customdomain:resume` and `customdomain:removed` (every message in the pinned
   `protocol/protocol.json`, protocol version 2), plus `appReturn(resume)` and `back()`. Includes a `window.entri` compatibility
-  shim for drop-in migration.
+  shim for drop-in migration (on in the script tag build, opt in for npm users with `customdomain-js/global`).
 - [@customdomain/react README](packages/react/README.md): the `useCustomdomain()` hook and
   `<CustomdomainConnect>` component, the callback-prop-to-window-event mapping, and selling
   domains with `purchaseDomain()` and `onPurchase`.
