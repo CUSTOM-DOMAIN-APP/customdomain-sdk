@@ -40,6 +40,15 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ## [Unreleased]
 
+### Added
+
+- `customdomain-js`: `ChallengeRequiredError`, exported. An HTTP 428 `challenge_required` answer from the API is now raised as this class (a subclass of `CustomDomainError`, `status` 428) with `challenge: { value, bits, expiresAt }` from the response body, so a caller can solve the proof of work and retry with `X-CustomDomain-Challenge`. It used to be a generic `CustomDomainError`.
+
+### Changed
+
+- `customdomain-js`: `checkRecords` compares exact normalized values. An observed record whose value merely contained the expected one used to count as a match; it no longer does. Host names compare lower case with the trailing dot removed, and TXT values ignore surrounding quotes, quoted chunk boundaries and runs of whitespace (TXT keeps its case).
+- `customdomain-js`: in a browser, `checkDomain`, `checkRecords`, `open` (and so `purchaseDomain` and `removeDomain`), `loadSharedFlow` and a `getToken` answer now refuse a secret key (`cd_live_`, `cd_test_`, or the older `sk_` prefixes) with a `CustomDomainError` of code `secret_key_in_browser`, before any network call or frame. Mint a widget token on your server instead. Server side use is unchanged.
+
 ## [0.6.0] (2026-11-12)
 
 ### Added

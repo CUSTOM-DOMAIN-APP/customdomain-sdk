@@ -647,7 +647,72 @@ export class CustomDomainError extends Error {
   }
 }
 
+/**
+ * Thrown for an HTTP 428 `challenge_required` answer: the application turned on
+ * `challenge_mode` and this route wants a proof of work before it will run. It is
+ * a `CustomDomainError` (code `challenge_required`, `status` 428), so code that
+ * catches the base class keeps working.
+ *
+ * `challenge` is the `challenge` object of the response body: find a counter for
+ * which the SHA-256 of `<value>:<counter>` starts with at least `bits` zero bits,
+ * then retry the request with the header `X-CustomDomain-Challenge: <value>:<counter>`.
+ * Each challenge works once. It is unset only when the body carried none.
+ */
+export class ChallengeRequiredError extends CustomDomainError {
+  readonly challenge?: { value: string; bits: number; expiresAt: string };
+  constructor(
+    message: string,
+    challenge?: { value: string; bits: number; expiresAt: string },
+    details?: string
+  ) {
+    super("challenge_required", message, details, 428);
+    this.challenge = challenge;
+    this.name = "ChallengeRequiredError";
+  }
+}
+
 const DEFAULT_API = "https://api.customdomain.ai";
+
+/**
+ * A secret key must never reach a browser: a cd_live_ or cd_test_ API key (older
+ * keys: sk_live_ / sk_test_) or an application client secret (sk_ plus hex). A widget
+ * token is a JWT, so it never starts with either prefix.
+ */
+const SECRET_KEY_PREFIX = /^(?:cd_(?:live|test)_|sk_)/;
+
+/**
+ * Throws a CustomDomainError (code `secret_key_in_browser`) when the SDK runs in a
+ * browser and `token` is a secret key, before anything is sent or framed. The value
+ * is never put in the message. Server side (no `window`) it does nothing.
+ */
+function assertNoSecretKeyInBrowser(token: unknown): void {
+  if (typeof window === "undefined") return;
+  if (typeof token === "string" && SECRET_KEY_PREFIX.test(token.trim())) {
+    throw new CustomDomainError(
+      "secret_key_in_browser",
+      "A secret API key was passed to the CustomDomain SDK in a browser. Mint a short-lived widget token on your server with POST /v1/tokens and pass that instead."
+    );
+  }
+}
+
+/**
+ * One DNS record value in a form that compares exactly. Case is folded only where DNS
+ * itself ignores it (host names, addresses, CAA); TXT keeps its case. Quotes around a
+ * TXT value are removed, its quoted chunks are joined the way a resolver joins them,
+ * and runs of whitespace become one space. A trailing dot on a host name is removed.
+ */
+function normalizeRecordValue(type: string, value: unknown): string {
+  const raw = typeof value === "string" ? value : String(value ?? "");
+  const t = type.toUpperCase();
+  if (t === "TXT") {
+    const chunks = [...raw.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]);
+    const joined = chunks.length ? chunks.join("") : raw;
+    return joined.replace(/\s+/g, " ").trim();
+  }
+  let v = raw.replace(/"/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  v = v.replace(/\.+$/, "");
+  return v;
+}
 const DEFAULT_WIDGET = "https://app.customdomain.ai";
 /** Spec §1.7 sandbox: popups must escape so provider OAuth can open. */
 const DEFAULT_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox";
@@ -707,6 +772,7 @@ export class CustomDomain {
     domain: string,
     cfg: { token: string; apiBase?: string; dnsRecords?: DNSRecord[] }
   ): Promise<CheckDomainResult> {
+    assertNoSecretKeyInBrowser(cfg.token);
     const records = cfg.dnsRecords?.map((rec) => ({ type: rec.type, host: rec.host, value: rec.value }));
     const res = await fetch(`${cfg.apiBase || this.apiBase}/v1/domains:check`, {
       method: "POST",
@@ -784,6 +850,7 @@ export class CustomDomain {
     domain: string,
     cfg: { token: string; dnsRecords: DNSRecord[]; apiBase?: string }
   ): Promise<CheckRecordsResult> {
+    assertNoSecretKeyInBrowser(cfg.token);
     const baseline = (cfg.dnsRecords || []).map((r) => ({
       subdomain: relativeHost(r.host, domain),
       type: r.type,
@@ -812,7 +879,10 @@ export class CustomDomain {
         (x) => (x.subdomain || "") === b.subdomain && (x.type || "").toUpperCase() === b.type.toUpperCase()
       );
       const values = o?.observed || o?.values || [];
-      const ok = b.values.every((v) => values.some((got) => got.toLowerCase().includes(v.toLowerCase())));
+      // Exact match on normalized values. A value that merely CONTAINS the expected one
+      // (a longer TXT, a different host that ends the same) is not the record.
+      const seen = values.map((got) => normalizeRecordValue(b.type, got));
+      const ok = b.values.every((v) => seen.includes(normalizeRecordValue(b.type, v)));
       return { host: b.subdomain || "@", type: b.type, ok, observed: values };
     });
     // `drift` is a BOOLEAN here and is always present, so it must be tested for
@@ -824,6 +894,7 @@ export class CustomDomain {
 
   /** Open the embedded modal to connect a domain (the incumbent's modal-open method). */
   open(config: OpenConfig): { close: () => void } {
+    assertNoSecretKeyInBrowser(config.token);
     this.closeFrame(); // one modal at a time
     this.lastStatus = "INITIAL";
     this.lastError = undefined;
@@ -964,7 +1035,10 @@ export class CustomDomain {
           // waiting for a token that never comes.
           Promise.resolve()
             .then(() => config.getToken!(tokenRequestFrom(payload)))
-            .then((tok) => reply(typeof tok === "string" && tok ? tok : null))
+            .then((tok) => {
+              assertNoSecretKeyInBrowser(tok); // never hand a secret key to the frame
+              reply(typeof tok === "string" && tok ? tok : null);
+            })
             .catch(() => reply(null));
           break;
         }
@@ -1005,6 +1079,7 @@ export class CustomDomain {
    * `InvalidLinkError`, and nothing is framed or closed.
    */
   loadSharedFlow(url: string, config?: Partial<OpenConfig>): { close: () => void } {
+    assertNoSecretKeyInBrowser(config?.token);
     const widget = new URL(config?.widgetBase || DEFAULT_WIDGET);
     const refused = () =>
       new CustomDomainError(
@@ -1224,8 +1299,17 @@ function savedAccess(a: any): SavedAccess {
 async function toError(res: Response): Promise<CustomDomainError> {
   try {
     const body = await res.json();
+    if (res.status === 428) {
+      const c = body.challenge;
+      return new ChallengeRequiredError(
+        body.title || res.statusText,
+        c && typeof c === "object" ? { value: c.value, bits: c.bits, expiresAt: c.expires_at } : undefined,
+        body.details
+      );
+    }
     return new CustomDomainError(body.code || `http_${res.status}`, body.title || res.statusText, body.details, res.status);
   } catch {
+    if (res.status === 428) return new ChallengeRequiredError(res.statusText);
     return new CustomDomainError(`http_${res.status}`, res.statusText, undefined, res.status);
   }
 }
