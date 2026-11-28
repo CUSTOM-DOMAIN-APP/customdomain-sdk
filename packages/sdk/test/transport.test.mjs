@@ -5,7 +5,8 @@ import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { CustomDomain, CustomDomainError } from "../dist/index.js";
-import { sendJson, parseRetryAfter, API_VERSION } from "../dist/transport.js";
+import { readFileSync } from "node:fs";
+import { sendJson, parseRetryAfter, API_VERSION, SDK_VERSION, SDK_CLIENT } from "../dist/transport.js";
 
 let server;
 let base;
@@ -50,6 +51,31 @@ test("every call sends the API date header, on both public methods and on retrie
   assert.equal(seen.length, 2);
   for (const r of seen) assert.equal(r.headers["customdomain-version"], API_VERSION);
   assert.match(API_VERSION, /^\d{4}-\d{2}-\d{2}$/);
+});
+
+// VR12 contract: a request from this SDK carries both the API date and the SDK's own name and version.
+test("every call sends the API date and the SDK name and version together", async () => {
+  script = (req, res) => json(res, 200, req.url.includes("monitor") ? { domain: "acme.com", drift: false, records: [] } : CHECK_OK);
+  const c = client();
+  await c.checkDomain("acme.com", { token: "tok" });
+  await c.checkRecords("acme.com", { token: "tok", dnsRecords });
+  assert.equal(seen.length, 2);
+  for (const r of seen) {
+    assert.equal(r.headers["customdomain-version"], API_VERSION);
+    assert.equal(r.headers["x-customdomain-sdk"], `customdomain-js/${SDK_VERSION}`);
+  }
+  assert.equal(SDK_CLIENT, `customdomain-js/${SDK_VERSION}`);
+});
+
+test("the SDK version matches package.json, so a release cannot send a stale one", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.equal(SDK_VERSION, pkg.version);
+});
+
+test("the SDK header can be switched off for an older server", async () => {
+  await client({ sdkHeader: false }).checkDomain("acme.com", { token: "tok" });
+  assert.equal(seen[0].headers["x-customdomain-sdk"], undefined);
+  assert.equal(seen[0].headers["customdomain-version"], API_VERSION);
 });
 
 test("the API date can be pinned or switched off on the client", async () => {

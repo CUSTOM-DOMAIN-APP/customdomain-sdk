@@ -308,7 +308,7 @@ one [CHANGELOG.md](./CHANGELOG.md). Every published version has a `vX.Y.Z` tag a
 [GitHub release](https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/releases) whose notes are
 that version's CHANGELOG entry.
 
-To release: bump both `package.json` files, add the CHANGELOG section, merge, then push a
+To release: bump both `package.json` files and `SDK_VERSION` in `packages/sdk/src/transport.ts`, add the CHANGELOG section, merge, then push a
 `vX.Y.Z` tag. `release.yml` publishes both packages with npm provenance, runs
 `scripts/verify-release.sh` against the live registry, and only then creates the GitHub release.
 It runs only where GitHub Actions run for this repository; however the packages are published,

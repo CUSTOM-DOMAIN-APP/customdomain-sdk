@@ -54,6 +54,9 @@ Minor release when cut: new options on the existing calls, no removed or renamed
 
 - **`customdomain-js`**: every call to the API now sends `CustomDomain-Version` with the date this release was built
   against. `new CustomDomain({ apiVersion: null })` sends none.
+- **`customdomain-js`**: every call also sends `X-CustomDomain-SDK: customdomain-js/<version>`, so the API can tell
+  which SDK versions are still in use. `new CustomDomain({ sdkHeader: false })` sends none (for a self hosted server
+  older than the one that allows the header in a browser).
 - **`customdomain-js`**: a network failure, a timeout, a 429 or a 5xx is now retried up to twice with backoff and
   jitter before the error is thrown, honouring `Retry-After` (waits over 30 seconds are not slept). A call that changes
   something is retried only with an `Idempotency-Key`; the same key is sent on each retry.
