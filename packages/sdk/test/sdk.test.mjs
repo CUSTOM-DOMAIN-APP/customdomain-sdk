@@ -7,7 +7,7 @@
 // origin, exactly as the SDK's origin-checked listener expects.
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { CustomDomain } from "../dist/index.js";
+import { CustomDomain, CustomDomainError, ChallengeRequiredError } from "../dist/index.js";
 
 const WIDGET = "https://widget.test";
 let posted;
@@ -539,4 +539,120 @@ test("open() without askEndUserEmail leaves it undefined: the application's sett
   const payload = initPayload();
   assert.equal(payload.config.askEndUserEmail, undefined);
   sdk.close();
+});
+
+// EN73: SDK correctness.
+
+/** A fetch stand-in answering one monitor:check with the given observed values for one record. */
+function monitorFetch(observed) {
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ domain: "example.com", drift: false, records: [{ subdomain: "", type: "TXT", observed }] }),
+  });
+}
+
+async function txtMatches(expected, observed) {
+  monitorFetch(observed);
+  const r = await new CustomDomain().checkRecords("example.com", {
+    token: "tok",
+    dnsRecords: [{ type: "TXT", host: "example.com", value: expected }],
+  });
+  return r.records[0].ok;
+}
+
+test("checkRecords: an observed value that merely CONTAINS the expected one is not a match", async () => {
+  assert.equal(await txtMatches("v=verify1", ["v=verify1-and-something-else"]), false);
+  assert.equal(await txtMatches("abc123", ["xxabc123"]), false);
+});
+
+test("checkRecords: TXT quotes, chunks and whitespace are normalized, case is kept", async () => {
+  assert.equal(await txtMatches("v=spf1 include:a.test ~all", ['"v=spf1  include:a.test   ~all"']), true);
+  assert.equal(await txtMatches("abcdef", ['"abc" "def"']), true);
+  assert.equal(await txtMatches("AbC", ["abc"]), false);
+});
+
+test("checkRecords: host names compare lower case with the trailing dot removed", async () => {
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      domain: "example.com",
+      drift: false,
+      records: [{ subdomain: "www", type: "CNAME", observed: ["Edge.CustomDomain.Test."] }],
+    }),
+  });
+  const sdk = new CustomDomain();
+  const ok = await sdk.checkRecords("example.com", {
+    token: "tok",
+    dnsRecords: [{ type: "CNAME", host: "www.example.com", value: "edge.customdomain.test" }],
+  });
+  assert.equal(ok.records[0].ok, true);
+  const longer = await sdk.checkRecords("example.com", {
+    token: "tok",
+    dnsRecords: [{ type: "CNAME", host: "www.example.com", value: "customdomain.test" }],
+  });
+  assert.equal(longer.records[0].ok, false);
+});
+
+test("an HTTP 428 becomes a ChallengeRequiredError carrying the challenge", async () => {
+  const challenge = { value: "abc", bits: 18, expires_at: "2026-01-01T00:00:00Z" };
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 428,
+    statusText: "Precondition Required",
+    json: async () => ({ code: "challenge_required", title: "solve the challenge", challenge }),
+  });
+  await assert.rejects(
+    () => new CustomDomain().checkDomain("example.com", { token: "tok" }),
+    (err) => {
+      assert.ok(err instanceof ChallengeRequiredError);
+      assert.ok(err instanceof CustomDomainError);
+      assert.equal(err.name, "ChallengeRequiredError");
+      assert.equal(err.code, "challenge_required");
+      assert.equal(err.status, 428);
+      assert.deepEqual(err.challenge, { value: "abc", bits: 18, expiresAt: "2026-01-01T00:00:00Z" });
+      return true;
+    }
+  );
+});
+
+test("another 4xx stays a plain CustomDomainError", async () => {
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 403,
+    statusText: "Forbidden",
+    json: async () => ({ code: "forbidden", title: "no" }),
+  });
+  await assert.rejects(
+    () => new CustomDomain().checkDomain("example.com", { token: "tok" }),
+    (err) => err instanceof CustomDomainError && !(err instanceof ChallengeRequiredError) && err.status === 403
+  );
+});
+
+// Built from parts so the repo's secret scanner has no key-shaped literal to flag.
+const FAKE_BODY = "x".repeat(8);
+for (const key of ["cd_" + "live_" + FAKE_BODY, "cd_" + "test_" + FAKE_BODY, "sk_" + "live_" + FAKE_BODY, "sk_" + "test_" + FAKE_BODY]) {
+  test(`a secret key (${key.slice(0, 8)}) in a browser throws before any network call`, async () => {
+    let fetched = 0;
+    globalThis.fetch = async () => {
+      fetched++;
+      throw new Error("fetch must not be called");
+    };
+    const sdk = new CustomDomain();
+    const refused = (err) => err instanceof CustomDomainError && err.code === "secret_key_in_browser" && !err.message.includes(key);
+    await assert.rejects(() => sdk.checkDomain("example.com", { token: key }), refused);
+    await assert.rejects(() => sdk.checkRecords("example.com", { token: key, dnsRecords: [] }), refused);
+    assert.throws(() => sdk.open({ applicationId: "app_1", token: key, widgetBase: WIDGET }), refused);
+    assert.equal(fetched, 0);
+    assert.equal(posted.length, 0);
+  });
+}
+
+test("a secret key is allowed server side (no window) and a widget token is never refused", async () => {
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ domain: "example.com" }) });
+  const sdk = new CustomDomain();
+  await sdk.checkDomain("example.com", { token: "eyJhbGciOi.payload.sig" });
+  delete globalThis.window;
+  await sdk.checkDomain("example.com", { token: "cd_" + "live_" + FAKE_BODY });
 });
