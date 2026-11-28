@@ -3,7 +3,8 @@
  *
  * Framework-free. Renders the widget in an iframe and bridges its postMessage
  * protocol onto BOTH callback props and native `customdomain:*` window
- * CustomEvents. Global: `window.customdomain`.
+ * CustomEvents. Opt in to the global `window.customdomain` with installGlobal()
+ * (the script tag build does it for you); importing this module sets nothing.
  *
  * 8 methods: open, checkDomain, checkRecords, load, loadSharedFlow, close,
  * purchaseDomain, removeDomain. 8 window CustomEvents: customdomain:success,
@@ -12,11 +13,13 @@
  * customdomain:removed.
  *
  * Migration compatibility (the window.entri facade + onEntri* event aliases) is
- * isolated in compat.ts and installed via installEntriCompat() — that module is
- * the only place Entri-era naming lives.
+ * isolated in compat.ts and installed via installEntriCompat(), or by
+ * installGlobal({ entriCompat: true }). That module is the only place Entri-era
+ * naming lives.
  */
 
 import { installEntriCompat } from "./compat";
+export { installEntriCompat } from "./compat";
 
 export type DNSRecordType = "A" | "AAAA" | "CNAME" | "CAA" | "MX" | "NS" | "TXT" | "SPFM" | "REDIR301";
 
@@ -1230,7 +1233,7 @@ async function toError(res: Response): Promise<CustomDomainError> {
   }
 }
 
-/** Default singleton, attached to window in browsers. */
+/** Default singleton. Attached to `window` only by `installGlobal()` or the script tag build. */
 export const customdomain = new CustomDomain();
 
 declare global {
@@ -1239,10 +1242,28 @@ declare global {
   }
 }
 
-if (typeof window !== "undefined") {
+export interface InstallGlobalOptions {
+  /**
+   * Also install the Entri-compatible surface (`window.entri` plus the
+   * `onEntri*` event aliases). Default false. Both namespaces stay live; this
+   * only ADDS the incumbent-compatible surface.
+   */
+  entriCompat?: boolean;
+}
+
+/**
+ * Opt in to the browser globals. Sets `window.customdomain` to the default
+ * singleton and fires `customdomain:ready`; with `{ entriCompat: true }` it also
+ * installs `window.entri`. Importing the package does none of this: the ES
+ * module and CJS builds are side effect free. The script tag build (and the
+ * `customdomain-js/global` entry) calls this for you, with the Entri surface on.
+ * A no-op outside the browser. Safe to call more than once.
+ */
+export function installGlobal(options: InstallGlobalOptions = {}): CustomDomain | undefined {
+  if (typeof window === "undefined") return undefined;
+  const first = window.customdomain !== customdomain;
   window.customdomain = customdomain;
-  dispatch("customdomain:ready", {});
-  // Migration parity: also expose window.entri + onEntri* aliases. Both
-  // namespaces stay live; this only ADDS the incumbent-compatible surface.
-  installEntriCompat(customdomain);
+  if (first) dispatch("customdomain:ready", {});
+  if (options.entriCompat && !window.entri) installEntriCompat(customdomain);
+  return customdomain;
 }
