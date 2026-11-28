@@ -17,6 +17,10 @@
  */
 
 import { installEntriCompat } from "./compat";
+import { ChallengeRequiredError, CustomDomainError, sendJson, type ClientOptions, type RequestOptions } from "./transport";
+
+export { ChallengeRequiredError, CustomDomainError };
+export type { ClientOptions, RequestOptions };
 
 export type DNSRecordType = "A" | "AAAA" | "CNAME" | "CAA" | "MX" | "NS" | "TXT" | "SPFM" | "REDIR301";
 
@@ -621,56 +625,6 @@ function tokenRequestFrom(payload: unknown): TokenRequest {
   return request;
 }
 
-/**
- * Thrown by `checkDomain` and `checkRecords`, passed to `onError`, and the
- * shape of the `customdomain:error` event detail.
- *
- * `status` is the HTTP status of the control plane response the error came
- * from. It is unset when the error was raised by the widget or by the SDK
- * itself (an `onError` call, a missing `container`). Retry guidance: a 429 or
- * any 5xx is transient, so the same call can be retried after a pause; a 4xx
- * other than 429 answers the same way until the request changes (the token,
- * the domain, the records). A network failure never reaches this class: fetch
- * rejects with a plain `TypeError`, which is also safe to retry.
- */
-export class CustomDomainError extends Error {
-  code: string;
-  details?: string;
-  /** HTTP status of the control plane response, when there was one. */
-  readonly status?: number;
-  constructor(code: string, message: string, details?: string, status?: number) {
-    super(message);
-    this.code = code;
-    this.details = details;
-    this.status = status;
-    this.name = "CustomDomainError";
-  }
-}
-
-/**
- * Thrown for an HTTP 428 `challenge_required` answer: the application turned on
- * `challenge_mode` and this route wants a proof of work before it will run. It is
- * a `CustomDomainError` (code `challenge_required`, `status` 428), so code that
- * catches the base class keeps working.
- *
- * `challenge` is the `challenge` object of the response body: find a counter for
- * which the SHA-256 of `<value>:<counter>` starts with at least `bits` zero bits,
- * then retry the request with the header `X-CustomDomain-Challenge: <value>:<counter>`.
- * Each challenge works once. It is unset only when the body carried none.
- */
-export class ChallengeRequiredError extends CustomDomainError {
-  readonly challenge?: { value: string; bits: number; expiresAt: string };
-  constructor(
-    message: string,
-    challenge?: { value: string; bits: number; expiresAt: string },
-    details?: string
-  ) {
-    super("challenge_required", message, details, 428);
-    this.challenge = challenge;
-    this.name = "ChallengeRequiredError";
-  }
-}
-
 const DEFAULT_API = "https://api.customdomain.ai";
 
 /**
@@ -743,12 +697,18 @@ function dispatch(name: string, detail: unknown) {
 
 export class CustomDomain {
   private apiBase: string;
+  private clientOpts: ClientOptions;
   private frame: HTMLIFrameElement | null = null;
   private msgHandler: ((e: MessageEvent) => void) | null = null;
   private lastStatus = "INITIAL";
   private lastError: CloseDetail["error"];
 
-  constructor(opts: { apiBase?: string } = {}) {
+  /**
+   * `apiBase`, `timeoutMs`, `retries` and `apiVersion` are defaults for every call this client makes
+   * to the API; each call can override `timeoutMs` and `retries` (see `RequestOptions`).
+   */
+  constructor(opts: ClientOptions = {}) {
+    this.clientOpts = opts;
     this.apiBase = opts.apiBase || DEFAULT_API;
   }
 
@@ -770,17 +730,19 @@ export class CustomDomain {
    */
   async checkDomain(
     domain: string,
-    cfg: { token: string; apiBase?: string; dnsRecords?: DNSRecord[] }
+    cfg: { token: string; apiBase?: string; dnsRecords?: DNSRecord[] } & RequestOptions
   ): Promise<CheckDomainResult> {
     assertNoSecretKeyInBrowser(cfg.token);
     const records = cfg.dnsRecords?.map((rec) => ({ type: rec.type, host: rec.host, value: rec.value }));
-    const res = await fetch(`${cfg.apiBase || this.apiBase}/v1/domains:check`, {
+    const r = await sendJson({
+      url: `${cfg.apiBase || this.apiBase}/v1/domains:check`,
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${cfg.token}` },
-      body: JSON.stringify(records?.length ? { domain, records } : { domain }),
+      token: cfg.token,
+      body: records?.length ? { domain, records } : { domain },
+      readOnly: true, // a pre-flight reads and changes nothing, so it is safe to retry
+      call: cfg,
+      defaults: this.clientOpts,
     });
-    if (!res.ok) throw await toError(res);
-    const r = await res.json();
     // The API speaks snake_case; adapt to the camelCase view exactly once here
     // so no caller ever reads the wrong field.
     return {
@@ -848,7 +810,7 @@ export class CustomDomain {
    */
   async checkRecords(
     domain: string,
-    cfg: { token: string; dnsRecords: DNSRecord[]; apiBase?: string }
+    cfg: { token: string; dnsRecords: DNSRecord[]; apiBase?: string } & RequestOptions
   ): Promise<CheckRecordsResult> {
     assertNoSecretKeyInBrowser(cfg.token);
     const baseline = (cfg.dnsRecords || []).map((r) => ({
@@ -856,13 +818,15 @@ export class CustomDomain {
       type: r.type,
       values: [r.value],
     }));
-    const res = await fetch(`${cfg.apiBase || this.apiBase}/v1/monitor:check`, {
+    const r = await sendJson({
+      url: `${cfg.apiBase || this.apiBase}/v1/monitor:check`,
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${cfg.token}` },
-      body: JSON.stringify({ domain, baseline }),
+      token: cfg.token,
+      body: { domain, baseline },
+      readOnly: true, // a check reads live DNS and changes nothing, so it is safe to retry
+      call: cfg,
+      defaults: this.clientOpts,
     });
-    if (!res.ok) throw await toError(res);
-    const r = await res.json();
     // The control plane emits `{domain, drift: bool, records: [{subdomain, type,
     // verdict, drift, expected, observed}]}` (monitor.go:169-193) — the observed
     // values live INSIDE each record, and `observed` is `omitempty`, so a record
@@ -1301,24 +1265,6 @@ function savedAccess(a: any): SavedAccess {
     ...(a.key_expires_at != null ? { keyExpiresAt: a.key_expires_at } : {}),
     ...(a.last_used_at != null ? { lastUsedAt: a.last_used_at } : {}),
   };
-}
-
-async function toError(res: Response): Promise<CustomDomainError> {
-  try {
-    const body = await res.json();
-    if (res.status === 428) {
-      const c = body.challenge;
-      return new ChallengeRequiredError(
-        body.title || res.statusText,
-        c && typeof c === "object" ? { value: c.value, bits: c.bits, expiresAt: c.expires_at } : undefined,
-        body.details
-      );
-    }
-    return new CustomDomainError(body.code || `http_${res.status}`, body.title || res.statusText, body.details, res.status);
-  } catch {
-    if (res.status === 428) return new ChallengeRequiredError(res.statusText);
-    return new CustomDomainError(`http_${res.status}`, res.statusText, undefined, res.status);
-  }
 }
 
 /** Default singleton, attached to window in browsers. */
