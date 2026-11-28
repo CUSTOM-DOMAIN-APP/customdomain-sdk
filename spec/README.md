@@ -1,0 +1,26 @@
+# Pinned API spec
+
+`openapi-v1.yaml` is a copy of the published CustomDomain™ public API contract (`/v1`), the same
+document the API reference at docs.customdomain.ai is built from. CI reads it to check that every
+HTTP call the SDK and the widget make is an operation the API describes
+(`scripts/check-spec-contract.mjs`, run by the `spec-contract` job in `ci.yml`). It is a pinned copy
+on purpose: the check needs no network access and never depends on another repository.
+
+## Refreshing it
+
+When the API gains or renames a route the SDK now calls, replace the file with the current published
+spec and run the check:
+
+```sh
+cp /path/to/openapi-v1.yaml spec/openapi-v1.yaml
+node scripts/check-spec-contract.mjs
+```
+
+Review the diff like any other change. The spec is additive-only within `/v1`, so a refresh should
+only add operations; a removed operation the SDK still calls fails the check, which is the point.
+
+## Calls the spec does not list
+
+`NOT_IN_PUBLIC_SPEC` in the script names the few routes the widget calls that the public spec
+leaves out (today only the funnel beacon `POST /v1/telemetry:connect`), each with a reason. An entry
+the spec starts listing, or the code stops calling, fails the check so the list cannot go stale.
