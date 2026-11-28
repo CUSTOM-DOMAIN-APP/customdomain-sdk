@@ -325,6 +325,7 @@ Every call to the API accepts these, next to `token`. Set the first three as def
 | `retries` | Retries after the first attempt. Default `2`; `0` turns them off. |
 | `idempotencyKey` | Sent as `Idempotency-Key`, and sent again unchanged on every retry. |
 | `apiVersion` (client only) | The API date sent as `CustomDomain-Version` on every call. Default: the date this release was built against; `null` sends none. |
+| `sdkHeader` (client only) | Send `X-CustomDomain-SDK` with this SDK's version on every call. Default `true`; `false` sends none. |
 
 A call that changes something is retried only when it carries an `Idempotency-Key`; the SDK
 generates one for the calls that accept it. `checkDomain` and `checkRecords` only read, so they
