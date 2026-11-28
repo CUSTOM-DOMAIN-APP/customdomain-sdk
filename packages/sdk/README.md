@@ -323,6 +323,45 @@ try {
 }
 ```
 
+## Verifying webhooks (Node)
+
+Deliveries are signed. `customdomain-js/webhooks` is a Node only entry point (it imports `node:crypto`, and the
+browser bundle never does) that checks one delivery and refuses a stale or altered one.
+
+```ts
+import express from "express";
+import { verifyWebhook, WebhookVerificationError } from "customdomain-js/webhooks";
+
+app.post("/hooks/customdomain", express.raw({ type: "application/json" }), (req, res) => {
+  try {
+    const { eventId } = verifyWebhook({
+      secret: process.env.CUSTOMDOMAIN_WEBHOOK_SECRET!, // the whsec_ value from createWebhook
+      headers: req.headers,
+      body: req.body, // the raw bytes, not a parsed object
+    });
+    // Delivery is at least once with no ordering guarantee: skip an eventId you have already handled.
+    res.sendStatus(204);
+  } catch (err) {
+    if (err instanceof WebhookVerificationError) return res.sendStatus(400); // err.code says why
+    throw err;
+  }
+});
+```
+
+- **What is signed:** `<timestamp>.<raw body>`, with HMAC-SHA256 under the endpoint secret. The header value is
+  `sha256=<hex>`. The compare is constant time (`timingSafeEqual`).
+- **Time window:** a delivery whose timestamp is more than 300 seconds from now, early or late, is refused, even
+  with a correct signature. Change it with `toleranceSeconds`; the default matches the server.
+- **Both header sets:** every delivery carries the same signature and timestamp as `CustomDomain-Signature` and
+  `CustomDomain-Timestamp`, as `X-JE-Signature` and `X-JE-Timestamp`, and as `JustEasy-Signature-V3` and
+  `JustEasy-Timestamp`. The helper reads the first complete pair, in that order, so old and new receivers both work.
+  `CustomDomain-Event-Id` (or `X-JE-Event-Id`) is returned as `eventId`.
+- **Secret rotation:** while a rotation's overlap window is open the signature header holds two values joined by a
+  comma, the new secret first. Pass `secret: [newSecret, previousSecret]` and either one verifies;
+  `secretIndex` says which matched. Pass just the new secret once the window ends.
+- **Errors:** `WebhookVerificationError.code` is `missing_secret`, `missing_signature`, `malformed_timestamp`,
+  `timestamp_outside_tolerance`, `malformed_signature` or `signature_mismatch`.
+
 ## Migrating from Entri
 
 A `window.entri` compatibility shim is included, so moving over is a one-line script tag swap
