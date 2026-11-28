@@ -40,6 +40,15 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ## [Unreleased]
 
+### Added
+
+- `customdomain-js/webhooks` (Node only): `verifyWebhook({ secret, headers, body })` checks a webhook delivery's
+  signature with `timingSafeEqual` and refuses a stale (more than 300 seconds, in either direction), altered or
+  wrongly signed one with a `WebhookVerificationError`. It reads the `CustomDomain-*`, `X-JE-*` or
+  `JustEasy-*` header set, and takes `secret: [current, previous]` to accept the two signatures a delivery carries
+  during a secret rotation. The entry point is the only file that imports `node:crypto`; the browser and script
+  tag bundles do not.
+
 ## [0.6.0] (2026-11-12)
 
 ### Added
