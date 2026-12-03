@@ -861,6 +861,10 @@ export class CustomDomain {
 
     const handler = (e: MessageEvent) => {
       if (new URL(widgetBase).origin !== e.origin) return; // origin-checked
+      // Source-checked too: only a message from this widget frame counts. Another frame or
+      // window on the same origin, or a frame that is already gone (no window), is ignored.
+      const from = frame.contentWindow;
+      if (!from || e.source !== from) return;
       const { type, payload } = e.data || {};
       switch (type) {
         case "customdomain:ready":
@@ -1042,6 +1046,9 @@ export class CustomDomain {
     const cfg = config as OpenConfig | undefined;
     const handler = (e: MessageEvent) => {
       if (u.origin !== e.origin) return;
+      // Only a message from the shared-flow frame itself counts (see open()).
+      const from = frame.contentWindow;
+      if (!from || e.source !== from) return;
       const { type, payload } = e.data || {};
       if (type === "customdomain:ready") {
         // Post the stored config/whiteLabel into the iframe the way open() does,
