@@ -40,6 +40,11 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ## [Unreleased]
 
+### Fixed
+
+- `customdomain-js`: `open()` and `loadSharedFlow()` now also check that a message came from the widget frame itself,
+  not only from the widget origin. A message from any other window is ignored.
+
 ## [0.6.0] (2026-11-12)
 
 ### Added
