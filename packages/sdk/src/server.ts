@@ -157,7 +157,11 @@ async function call(
   if (typeof doFetch !== "function") {
     throw new TypeError("customdomain-js/server: no fetch here; use Node 18 or newer, or pass one as `fetch`");
   }
-  const base = (options.apiBase || DEFAULT_API).replace(/\/+$/, "");
+  // Trailing slashes are cut with a loop, not a pattern, so a long run of them costs one pass.
+  let base = options.apiBase || DEFAULT_API;
+  let end = base.length;
+  while (end > 0 && base.charCodeAt(end - 1) === 47) end--;
+  base = base.slice(0, end);
   const headers: Record<string, string> = { accept: "application/json" };
   if (nonEmpty(options.apiKey)) headers.authorization = `Bearer ${options.apiKey.trim()}`;
   const init: RequestInit = { method, headers };

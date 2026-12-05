@@ -137,6 +137,10 @@ test("apiBase is honoured, with or without a trailing slash", async () => {
   await createToken({ application_id: "app_1" }, { apiKey: KEY, fetch, apiBase: "https://api.staging.test" });
   await createToken({ application_id: "app_1" }, { apiKey: KEY, fetch, apiBase: "https://api.staging.test/" });
   assert.deepEqual(calls.map((c) => c.url), ["https://api.staging.test/v1/tokens", "https://api.staging.test/v1/tokens"]);
+  // A long run of trailing slashes is cut just the same.
+  const many = fakeFetch(ok());
+  await createToken({ application_id: "app_1" }, { apiKey: KEY, fetch: many.fetch, apiBase: "https://api.staging.test" + "/".repeat(50000) });
+  assert.equal(many.calls[0].url, "https://api.staging.test/v1/tokens");
 });
 
 test("the global fetch is used when none is passed", async () => {
