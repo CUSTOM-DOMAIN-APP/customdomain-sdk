@@ -4,7 +4,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createToken, listConnections, listConnectionsPage, CustomDomainApiError } from "../dist/server.js";
-import * as cjs from "../dist/server.cjs";
+import { createRequire } from "node:module";
+
+// The CommonJS build, loaded the way a CommonJS server loads it.
+const cjs = createRequire(import.meta.url)("../dist/server.cjs");
 
 // Fake credentials, built from parts so no scanner mistakes them for real ones.
 const KEY = ["cd", "test", "fake", "key"].join("_");
