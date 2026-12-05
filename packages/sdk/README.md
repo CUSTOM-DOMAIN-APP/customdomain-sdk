@@ -361,6 +361,43 @@ app.post("/hooks/customdomain", express.raw({ type: "application/json" }), (req,
   `secretIndex` says which matched. Pass just the new secret once the window ends.
 - **Errors:** `WebhookVerificationError.code` is `missing_secret`, `missing_signature`, `malformed_timestamp`,
   `timestamp_outside_tolerance`, `malformed_signature` or `signature_mismatch`.
+- **Arguments in a row:** `verifySignature(rawBody, headers, secret, toleranceSeconds?)` is the same check, for a
+  receiver that already holds the four values. It returns and throws what `verifyWebhook` does.
+
+## Server helpers: mint a token, list connections
+
+`customdomain-js/server` is for your backend. It mints the widget token and reads your connections, so you do not
+write those two calls by hand. It needs Node 18 or newer (a global `fetch`) and refuses to run in a page, because
+an API key or a client secret must never be in one.
+
+```ts
+import { createToken, listConnections, CustomDomainApiError } from "customdomain-js/server";
+
+const auth = { apiKey: process.env.CUSTOMDOMAIN_API_KEY };
+
+// POST /v1/tokens. Send `token` to the browser for open({ token }).
+const { token, expires_in } = await createToken(
+  { application_id: "app_123", domain: "shop.example.com", end_user_ref: user.id },
+  auth,
+);
+
+// GET /v1/connections, every page: next_cursor is followed for you.
+for await (const connection of listConnections({ status: "live" }, auth)) {
+  console.log(connection.domain, connection.status);
+}
+```
+
+- **Field names are the API's own** (`application_id`, `end_user_ref`, `next_cursor`), as the REST reference
+  spells them.
+- **`createToken`** takes an `apiKey` in the options, or the application's `client_secret` in the request, and not
+  both. `scope: "app"` mints a token for your server; never hand that one to a browser.
+- **`listConnections`** is an async iterator over every matching row. Filters: `app_id`, `status`, `dns_hosting`,
+  `end_user_ref`. `limit` is the page size (1 to 1000), not a cap: `break` out of the loop when you have enough.
+  `cursor` starts from a saved place. `listConnectionsPage(query, auth)` returns one page as
+  `{ connections, count, next_cursor }`.
+- **Errors:** a refusal from the API is a `CustomDomainApiError` with `code`, `status`, `details` and `requestId`.
+  A 429 or a 5xx can be retried after a pause.
+- **Options:** `apiBase`, your own `fetch`, and an `AbortSignal` as `signal`.
 
 ## Migrating from Entri
 

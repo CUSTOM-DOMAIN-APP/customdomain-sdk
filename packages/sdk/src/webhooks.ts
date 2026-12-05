@@ -213,3 +213,27 @@ export function verifyWebhook(options: VerifyWebhookOptions): VerifiedWebhook {
   if (eventId !== undefined) out.eventId = eventId;
   return out;
 }
+
+/**
+ * {@link verifyWebhook} with its arguments in a row, for a receiver that already holds the four values:
+ * the raw body, the request headers, the secret (or the current and the previous one during a rotation) and
+ * the time window in seconds. It runs the same check and throws the same {@link WebhookVerificationError}.
+ *
+ * ```ts
+ * verifySignature(req.body, req.headers, [newSecret, previousSecret]);
+ * ```
+ *
+ * `now` is the clock, for tests; leave it out in a receiver.
+ */
+export function verifySignature(
+  rawBody: string | Uint8Array,
+  headers: WebhookHeaders,
+  secret: string | readonly string[],
+  toleranceSeconds?: number,
+  now?: Date | number,
+): VerifiedWebhook {
+  const options: VerifyWebhookOptions = { secret, headers, body: rawBody };
+  if (toleranceSeconds !== undefined) options.toleranceSeconds = toleranceSeconds;
+  if (now !== undefined) options.now = now;
+  return verifyWebhook(options);
+}
