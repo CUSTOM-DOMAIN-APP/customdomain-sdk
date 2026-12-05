@@ -239,6 +239,14 @@ customdomain.open({
 
 More on lasting API keys: [Secure sign-in](https://docs.customdomain.ai/docs/guides/secure-sign-in#reconnect).
 
+## Signing in in the same tab
+
+Where a sign in cannot open a window (a phone browser, an in-app browser), the widget sends the person to the
+provider in the same tab, and the provider sends them back to your page with `?resume=<token>` in the address.
+Call `open()` again on that page, as you did the first time. The SDK reads the token, hands it to the widget
+once it is running, and takes `resume` out of the address (the rest of the address stays), so setup carries on
+where it stopped. There is nothing to configure.
+
 ## Pre-flight with `checkDomain`
 
 `checkDomain` tells you what will happen before a user starts, without opening the widget. It
