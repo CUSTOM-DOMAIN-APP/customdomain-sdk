@@ -670,6 +670,31 @@ const EVT = {
   removed: "customdomain:removed",
 } as const;
 
+/** A resume token is opaque and short: the same shape the widget accepts (anything else is not one). */
+const RESUME_TOKEN = /^[A-Za-z0-9._~-]{16,512}$/;
+
+/** The resume token in the host page's address ("?resume=..."), or null when there is none or it is malformed. */
+function resumeFromPage(): string | null {
+  try {
+    const v = new URL(window.location.href).searchParams.get("resume");
+    return v && RESUME_TOKEN.test(v) ? v : null;
+  } catch {
+    return null; // no usable address (a non-browser host, a stand-in window)
+  }
+}
+
+/** Take the resume token out of the host page's address, keeping the rest of it, so a reload or a share cannot replay it. */
+function stripResumeFromPage() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("resume")) return;
+    url.searchParams.delete("resume");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  } catch {
+    /* no history to edit */
+  }
+}
+
 function dispatch(name: string, detail: unknown) {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(name, { detail }));
@@ -859,6 +884,12 @@ export class CustomDomain {
     const records = resolveRecords(config.dnsRecords, domain);
     warnIgnoredRecords(records);
 
+    // A same tab sign in sends the person back to this page with ?resume=<token>. The widget in its frame cannot see
+    // this page's address, so the SDK hands the token over once the widget is running, and then takes it out of the
+    // address. Read now (the page is where the person landed); sent on the widget's first step, when it is listening.
+    let resume = resumeFromPage();
+    let inited = false;
+
     const handler = (e: MessageEvent) => {
       if (new URL(widgetBase).origin !== e.origin) return; // origin-checked
       const { type, payload } = e.data || {};
@@ -876,6 +907,7 @@ export class CustomDomain {
               },
               widgetBase
             );
+            inited = true;
           } catch (e) {
             const err = new CustomDomainError(
               "GenericError",
@@ -891,6 +923,17 @@ export class CustomDomain {
           this.lastStatus = payload?.step || this.lastStatus;
           config.onStepChange?.(payload as StepDetail);
           dispatch(EVT.step, payload);
+          // The first step means the widget took its init and is running: hand it the sign in's resume token, once.
+          if (resume && inited) {
+            const token = resume;
+            resume = null;
+            try {
+              frame.contentWindow?.postMessage({ type: "customdomain:app-return", payload: { resume: token } }, widgetBase);
+              stripResumeFromPage();
+            } catch {
+              /* frame gone */
+            }
+          }
           break;
         case "customdomain:success":
           // Success is an event, not a dismissal: the widget stays up showing

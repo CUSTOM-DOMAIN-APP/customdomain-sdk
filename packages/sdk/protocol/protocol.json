@@ -74,6 +74,7 @@
       "from": "the control plane's sign-in finish page, or the widget's own sign-in popup",
       "payload": { "ok": "boolean", "code": "string?", "message": "string?", "connection_id": "string?", "provider": "string?", "domain": "string?", "managed": "boolean?", "account": "string?", "purpose": "string?" }
     },
+    "customdomain:app-return": { "from": "the embedding page (the SDK), on the widget's first step after a same tab sign in returned with ?resume= in the page address; the pinned host only", "payload": { "resume": "string, the opaque resume token" } },
     "customdomain:preview": { "from": "the console's preview only (same origin)", "payload": { "config": "object?", "stage": "string?", "phase": "number?" } }
   },
   "sheet": {
