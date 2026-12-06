@@ -52,6 +52,23 @@ missing, the workflow falls back to notes generated from commits and pull reques
   The token goes once per page load. Nothing changes for a page with no `?resume=`. The widget redeems it only for
   an application with return links on.
 
+### Added
+
+- `customdomain-js/webhooks` (Node only): `verifyWebhook({ secret, headers, body })` checks a webhook delivery's
+  signature with `timingSafeEqual` and refuses a stale (more than 300 seconds, in either direction), altered or
+  wrongly signed one with a `WebhookVerificationError`. It reads the `CustomDomain-*`, `X-JE-*` or
+  `JustEasy-*` header set, and takes `secret: [current, previous]` to accept the two signatures a delivery carries
+  during a secret rotation. The entry point is the only file that imports `node:crypto`; the browser and script
+  tag bundles do not.
+- `customdomain-js/webhooks`: `verifySignature(rawBody, headers, secret, toleranceSeconds?)`, the same check as
+  `verifyWebhook` with its arguments in a row. Its tests run the cases of the API's own signer tests
+  (`services/webhook/sign_test.go`), and it accepts either of two secrets during a rotation.
+- `customdomain-js/server` (server only): `createToken(request, { apiKey })` mints a widget token with
+  `POST /v1/tokens` from an API key or an application's client secret; `listConnections(query, { apiKey })` reads
+  every connection, following `next_cursor` page by page, and `listConnectionsPage` reads one page. Errors are a
+  `CustomDomainApiError` with `code`, `status`, `details` and `requestId`. The entry point refuses to run in a
+  page, and the browser and script tag bundles do not carry it.
+
 ## [0.6.0] (2026-11-12)
 
 ### Added
