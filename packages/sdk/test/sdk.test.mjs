@@ -595,3 +595,79 @@ test("open() without askEndUserEmail leaves it undefined: the application's sett
   assert.equal(payload.config.askEndUserEmail, undefined);
   sdk.close();
 });
+
+// A same tab sign in returns the person to the host page with ?resume=<token>. The widget in its frame cannot read that
+// address, so open() hands the token over (customdomain:app-return) once the widget runs, and takes it out of the address.
+const RESUME = "abcDEF0123456789._~-xyz";
+
+/** A page address the stand-in window reports, with a history that follows replaceState. */
+function pageAt(href) {
+  const page = { href, replaced: [] };
+  window.location = page;
+  window.history = {
+    state: { keep: 1 },
+    replaceState(_state, _title, url) {
+      page.replaced.push(url);
+      page.href = new URL(url, page.href).href;
+    },
+  };
+  return page;
+}
+
+const returns = () => posted.filter((p) => p.message.type === "customdomain:app-return");
+
+test("a page with ?resume= hands the token to the widget after init and strips it from the address", () => {
+  const page = pageAt(`https://host.test/connect?plan=pro&resume=${RESUME}#top`);
+  const sdk = new CustomDomain();
+  sdk.open({ applicationId: "app_1", token: "tok", widgetBase: WIDGET });
+  initPayload();
+  assert.equal(returns().length, 0, "nothing is sent before the widget is running");
+  assert.ok(page.href.includes("resume="), "the address is kept until the token is sent");
+  fromWidget("customdomain:step", { step: "ENTER_DOMAIN" });
+  assert.equal(returns().length, 1);
+  assert.deepEqual(returns()[0].message.payload, { resume: RESUME });
+  assert.equal(returns()[0].targetOrigin, WIDGET);
+  assert.ok(posted.findIndex((p) => p.message.type === "customdomain:init") < posted.indexOf(returns()[0]));
+  assert.equal(page.href, "https://host.test/connect?plan=pro#top");
+  assert.equal(window.history.state.keep, 1);
+  fromWidget("customdomain:step", { step: "DOMAIN_ANALYSIS" });
+  assert.equal(returns().length, 1, "the token goes once");
+  sdk.close();
+});
+
+test("a malformed or missing ?resume= sends nothing and leaves the address alone", () => {
+  for (const href of [
+    "https://host.test/connect?resume=short",
+    `https://host.test/connect?resume=${encodeURIComponent("<script>alert(1)</script>")}`,
+    "https://host.test/connect",
+  ]) {
+    posted = [];
+    const page = pageAt(href);
+    const sdk = new CustomDomain();
+    sdk.open({ applicationId: "app_1", token: "tok", widgetBase: WIDGET });
+    initPayload();
+    fromWidget("customdomain:step", { step: "ENTER_DOMAIN" });
+    assert.equal(returns().length, 0, href);
+    assert.deepEqual(page.replaced, [], href);
+    sdk.close();
+  }
+});
+
+test("a page with no address of its own opens as before", () => {
+  const sdk = new CustomDomain();
+  sdk.open({ applicationId: "app_1", token: "tok", widgetBase: WIDGET });
+  initPayload();
+  fromWidget("customdomain:step", { step: "ENTER_DOMAIN" });
+  assert.equal(returns().length, 0);
+  sdk.close();
+});
+
+test("a step from another origin does not trigger the hand over", () => {
+  pageAt(`https://host.test/connect?resume=${RESUME}`);
+  const sdk = new CustomDomain();
+  sdk.open({ applicationId: "app_1", token: "tok", widgetBase: WIDGET });
+  initPayload();
+  window.dispatchEvent(new MessageEvent("message", { data: { type: "customdomain:step", payload: { step: "ENTER_DOMAIN" } }, origin: "https://evil.test" }));
+  assert.equal(returns().length, 0);
+  sdk.close();
+});

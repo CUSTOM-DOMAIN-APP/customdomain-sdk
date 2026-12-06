@@ -45,6 +45,13 @@ missing, the workflow falls back to notes generated from commits and pull reques
 - `customdomain-js`: `open()` and `loadSharedFlow()` now also check that a message came from the widget frame itself,
   not only from the widget origin. A message from any other window is ignored.
 
+- `customdomain-js`: after a same tab sign in the person lands back on your page with `?resume=<token>` in the
+  address, and the widget in its frame could not see it, so setup started over. `open()` now reads a well formed
+  token from the page address, hands it to the widget (`customdomain:app-return`) once the widget has taken its init
+  and shown its first step, and removes only `resume` from the address (the rest of the query and the fragment stay).
+  The token goes once per page load. Nothing changes for a page with no `?resume=`. The widget redeems it only for
+  an application with return links on.
+
 ## [0.6.0] (2026-11-12)
 
 ### Added
