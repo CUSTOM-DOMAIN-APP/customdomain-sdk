@@ -56,9 +56,19 @@ Minor release when cut (0.7.0): new options and a new error class on the existin
 - **`customdomain-js`**: a timeout throws a `CustomDomainError` with code `request_timeout`.
 - **`customdomain-js`**: the types `RequestOptions` and `ClientOptions` (also re-exported by `@customdomain/react`).
 - **`customdomain-js`**: `ChallengeRequiredError`, exported. An HTTP 428 `challenge_required` answer from the API is now raised as this class (a subclass of `CustomDomainError`, `status` 428) with `challenge: { value, bits, expiresAt }` from the response body, so a caller can solve the proof of work and retry with `X-CustomDomain-Challenge`. It used to be a generic `CustomDomainError`.
+- **`customdomain-js`**: the SDK now carries every message in the widget's protocol list (`protocol/protocol.json`,
+  refreshed to the widget's current file). New callbacks and window events `onOpenUrl` (`customdomain:open-url`),
+  `onPane`, `onReview` and `onResume`, with `OpenUrlDetail`, `PaneDetail`, `ReviewDetail` and `ResumeDetail` types.
+  After init the SDK sends `customdomain:capabilities` (`openUrl` is true only when you set `onOpenUrl`, `fetchToken`
+  only with `getToken`), and init carries the protocol number. New methods `appReturn(resume)` and `back()` send
+  `customdomain:app-return` and `customdomain:back` to the open widget. `@customdomain/react` re-exports the new types
+  and passes the callbacks through. Held back on purpose: `open({ requestUri })` (integrator OAuth).
 
 ### Changed
 
+- **`customdomain-js`**: `RemovedResult` carries `removedCount`, `restoredCount` and `leftInPlaceCount`, which is what the
+  widget has sent since it stopped sending record lists. The `removed`, `restored` and `leftInPlace` record lists are now optional and deprecated
+  (the widget no longer sends them).
 - **`customdomain-js`**: every call to the API now sends `CustomDomain-Version` with the date this release was built
   against. `new CustomDomain({ apiVersion: null })` sends none.
 - **`customdomain-js`**: every call also sends `X-CustomDomain-SDK: customdomain-js/<version>`, so the API can tell

@@ -3,7 +3,14 @@
   "version": 1,
   "envelope": { "type": "string, one of the names below", "payload": "object, the entry's payload" },
   "events": {
-    "customdomain:ready": { "when": "the frame loaded and listens for init", "payload": {} },
+    "customdomain:open-url": { "when": "flow next: app or sheet presentation with a host that opened the capability, or any provider window or link when the native bridge is on (flag widget_native_bridge); the host opens the link in the system browser", "payload": { "url": "string", "kind": "string? (native bridge: signin, domain-connect, nameservers, docs or other)", "presentation": "string (card, sheet or app)", "provider": "string", "appReturn": "string? (native bridge, flag app_return_links: the app link the sign in returns to)" } },
+    "customdomain:pane": { "when": "flow next: a pane is shown (domain, connect, review, working, done, choose, records, error, reconnect, remove, share, buy)", "payload": { "pane": "string", "step": "Status", "domain": "string?", "presentation": "string (card, sheet or app)" } },
+    "customdomain:review": { "when": "flow next: the person confirmed the Review pane", "payload": { "domain": "string", "add": "number", "replace": "number", "www": "boolean" } },
+    "customdomain:resume": { "when": "flow next: a same tab sign in returned and the setup resumed", "payload": { "domain": "string?", "presentation": "string (card, sheet or app)" } },
+    "customdomain:ready": {
+      "when": "the frame loaded and listens for init",
+      "payload": { "protocol": "number (the protocol version this widget speaks, the file's version)", "minProtocol": "number (the oldest protocol it still accepts from a host)" }
+    },
     "customdomain:step": {
       "when": "every screen change",
       "payload": {
@@ -27,6 +34,7 @@
         "success": "true",
         "reconnected": "true? (setupType reconnect)",
         "alreadyConnected": "true? (the domain was already live)",
+        "state": "string? (integrator OAuth: the state of the pushed request the widget ran for)",
         "pendingDomains": "string[]?",
         "processedDomains": "string[]?"
       }
@@ -55,9 +63,9 @@
         "domain": "string",
         "connectionId": "string?",
         "records": "RemovalOutcome",
-        "removed": "array",
-        "restored": "array",
-        "leftInPlace": "array",
+        "removedCount": "number",
+        "restoredCount": "number",
+        "leftInPlaceCount": "number",
         "user": "string?"
       }
     },
@@ -67,15 +75,25 @@
   "inbound": {
     "customdomain:init": {
       "from": "the embedding page, once per mount; pins the host origin",
-      "payload": { "token": "string", "domain": "string?", "dnsRecords": "array?", "theme": "object? (legacy)", "config": "object? (the widget options, see the SDK reference)" }
+      "payload": { "token": "string (empty with a pushed request)", "clientId": "string? (integrator OAuth: the application id)", "requestUri": "string? (integrator OAuth: a pushed request, redeemed once instead of the token)", "protocol": "number? (the protocol version the SDK speaks; absent means 1)", "domain": "string?", "dnsRecords": "array?", "theme": "object? (legacy)", "config": "object? (the widget options, see the SDK reference)" }
     },
     "customdomain:token": { "from": "the pinned host, answering a token refresh", "payload": { "token": "string|null" } },
     "customdomain:oauth": {
       "from": "the control plane's sign-in finish page, or the widget's own sign-in popup",
       "payload": { "ok": "boolean", "code": "string?", "message": "string?", "connection_id": "string?", "provider": "string?", "domain": "string?", "managed": "boolean?", "account": "string?", "purpose": "string?" }
     },
-    "customdomain:app-return": { "from": "the embedding page (the SDK), on the widget's first step after a same tab sign in returned with ?resume= in the page address; the pinned host only", "payload": { "resume": "string, the opaque resume token" } },
+    "customdomain:capabilities": { "from": "the pinned host (a webview), by window.postMessage; flow next, or the native bridge", "payload": { "openUrl": "boolean (the host opens the sign in link itself, so the app presentation sends customdomain:open-url instead of a popup)", "native": "boolean? (the host is a native app; the bridge needs flag widget_native_bridge)", "platform": "string? (ios or android)", "fetchToken": "boolean? (the host answers customdomain:token-expired with customdomain:token)", "sdkVersion": "string?", "appReturn": "string? (the app link a system browser sign in returns to; used only with flag app_return_links)" } },
+    "customdomain:app-return": { "from": "the pinned host (native bridge, flag app_return_links): the app came back from the system browser", "payload": { "resume": "string (the one time resume token from the app link's resume query parameter)" } },
+    "customdomain:back": { "from": "the pinned host (native bridge): the Android back button; the widget answers as it does to its close button", "payload": {} },
     "customdomain:preview": { "from": "the console's preview only (same origin)", "payload": { "config": "object?", "stage": "string?", "phase": "number?" } }
+  },
+  "nativeBridge": {
+    "$comment": "Contract for native host SDKs (docs/product/NATIVE-APPS-2026-11.md). All additive; the version stays 1. Off unless the server flags widget_native_bridge (bridge) and app_return_links (return links) are on for the application; the SDK copies them into the init config as config.flags.widgetNativeBridge and config.flags.appReturnLinks.",
+    "page": { "path": "/widget/app", "query": { "app": "the application id", "resume": "the resume token, when a host reloads the page instead of posting customdomain:app-return" } },
+    "flags": { "widget_native_bridge": "config.flags.widgetNativeBridge", "app_return_links": "config.flags.appReturnLinks" },
+    "openUrlKinds": ["signin", "domain-connect", "nameservers", "docs", "other"],
+    "resumeQueryParameter": "resume",
+    "oauthResume": "POST /v1/connections/{id}/oauth:resume {resume} answers {ok, code?, provider?, connection_id?, nonce?}; single use"
   },
   "sheet": {
     "$comment": "Between the widget and the secure sign-in sheet it opens, both of this widget's origin; never seen by the host.",

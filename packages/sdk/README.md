@@ -73,6 +73,8 @@ script exposes the same instance as `window.customdomain`.
 | `removeDomain(config)` | Open the widget on the removal flow for a connected domain. Pass `connectionId`, or the domain as `domain` / `prefilledDomain`. Returns `{ close }`. See [Removing a domain](#removing-a-domain). |
 | `loadSharedFlow(url, config?)` | Resume a shared "finish setup" link with your branding. The link must be on the widget's own origin (`config.widgetBase`, or `https://app.customdomain.ai` by default), because the token you pass in `config` is sent to the page it opens. Any other link, a missing one or one that is not a URL included, throws a `CustomDomainError` with code `InvalidLinkError` and opens nothing, so a hand-off page can pass it the `link` query parameter as it arrives. |
 | `load()` | Resolves at once: the npm build is ready as soon as it is imported. It exists so code written for the hosted loader (`await customdomain.load()`) runs unchanged. It does not open anything; `open()` does. |
+| `appReturn(resume)` | Hand the open widget a resume token yourself (see [Signing in in the same tab](#signing-in-in-the-same-tab)). Returns `false` when no widget is open or the token is malformed. |
+| `back()` | Tell the open widget the host's back button was pressed (a webview). It answers as it does to its own close button. Returns `false` when no widget is open. |
 | `close()` | Close the widget. |
 
 ## Options
@@ -155,7 +157,11 @@ Every callback also arrives as a window `CustomEvent`, so you can listen from an
 | `customdomain:error` | `onError` | `{ code, message, title?, details? }`. `onError` receives a `CustomDomainError`. |
 | `customdomain:fallback` | `onFallback` | `{ reason, provider?, screen?, message? }`. Fires when the widget sends the user to copy records by hand instead of a one-click or sign-in flow. `reason` is one of `no_end_user_rail`, `conflicts_exceed_tolerance`, `provider_unsupported`, `unknown_provider`. |
 | `customdomain:purchase` | none | `{ domain, sessionId?, clientSecret?, url? }`: mount Stripe Embedded Checkout with `clientSecret`, then finalize with `POST /v1/registrar/fulfill`. |
-| `customdomain:removed` | `onRemoved` | `{ domain, connectionId?, records, removed, restored, leftInPlace, user? }`. Fires when a removal started with `removeDomain()` finishes. See [Removing a domain](#removing-a-domain). |
+| `customdomain:removed` | `onRemoved` | `{ domain, connectionId?, records, removedCount, restoredCount, leftInPlaceCount, user? }`. Fires when a removal started with `removeDomain()` finishes. See [Removing a domain](#removing-a-domain). |
+| `customdomain:open-url` | `onOpenUrl` | `{ url, kind?, presentation, provider, appReturn? }`. The widget asks you to open a link (a sign in, a Domain Connect page, a name server page, a setup guide). Setting `onOpenUrl` also tells the widget your app opens links, so the sheet and app presentations hand you the sign in link instead of opening a popup. |
+| `customdomain:pane` | `onPane` | `{ pane, step, domain?, presentation }`. The widget showed a pane. |
+| `customdomain:review` | `onReview` | `{ domain, add, replace, www }`. The person confirmed the Review pane. |
+| `customdomain:resume` | `onResume` | `{ domain?, presentation }`. A same tab sign in returned and setup went on. |
 | `customdomain:shared` | none | A shared setup link was created. |
 | `customdomain:request-close` | none | The user asked to close while `whiteLabel.delegateClose` is set; call `close()` when you are ready. |
 | `customdomain:doc-click` | none | The user opened a documentation link. |
@@ -197,7 +203,7 @@ finishes, `onRemoved` (and the `customdomain:removed` window event) receives:
 | `domain` | The domain that was removed. |
 | `connectionId` | The connection, when known. |
 | `records` | What happened to the DNS records: `removed` (every record we added is gone), `partly_removed`, `kept` (the user kept them), `manual` (the user deletes them; the widget listed how), `in_use` (another application still serves the domain) or `not_needed`. |
-| `removed`, `restored`, `leftInPlace` | Lists of `{ type, name, value }` records: deleted, put back to their earlier value, and left at the provider. |
+| `removedCount`, `restoredCount`, `leftInPlaceCount` | How many records were deleted, put back to their earlier value, and left at the provider. The record lists stay in the widget. |
 | `user` | The `userId` you passed to `open`, echoed back. |
 
 The widget stays on its summary, with any records left for the user to delete, until the user
@@ -246,6 +252,10 @@ provider in the same tab, and the provider sends them back to your page with `?r
 Call `open()` again on that page, as you did the first time. The SDK reads the token, hands it to the widget
 once it is running, and takes `resume` out of the address (the rest of the address stays), so setup carries on
 where it stopped. There is nothing to configure.
+
+If your router removes `?resume=` before you open the widget, read it first and pass it on with
+`customdomain.appReturn(token)` after `open()`. The widget redeems a token once, and only for the domain it was
+opened with, so open it with the same domain.
 
 ## Pre-flight with `checkDomain`
 
