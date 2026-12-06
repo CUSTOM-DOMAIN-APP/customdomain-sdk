@@ -90,7 +90,9 @@ test("every message the widget posts reaches the host as a window event", () => 
   sdk.open({ applicationId: "app_1", token: "tok", widgetBase: WIDGET });
   // ready answers with init, token-expired answers with token (null here, no getToken); neither is a host event.
   const answered = new Set(["customdomain:ready", "customdomain:token-expired"]);
-  for (const type of Object.keys(protocol.events)) {
+  // close tears the widget down, so it goes last.
+  const types = Object.keys(protocol.events).sort((x, y) => Number(x === "customdomain:close") - Number(y === "customdomain:close"));
+  for (const type of types) {
     if (answered.has(type)) continue;
     const before = seen.length;
     fromWidget(type, samplePayload(type));
