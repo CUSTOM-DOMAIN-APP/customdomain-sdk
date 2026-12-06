@@ -40,6 +40,12 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ## [Unreleased]
 
+### Changed
+
+- `customdomain-js`: `RemovedResult` carries `removedCount`, `restoredCount` and `leftInPlaceCount`, which is what the
+  widget has sent since EA8b. The `removed`, `restored` and `leftInPlace` record lists are now optional and deprecated
+  (the widget no longer sends them).
+
 ### Fixed
 
 - `customdomain-js`: `open()` and `loadSharedFlow()` now also check that a message came from the widget frame itself,
@@ -54,6 +60,13 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ### Added
 
+- `customdomain-js`: the SDK now carries every message in the widget's protocol list (`protocol/protocol.json`,
+  refreshed to the widget's current file). New callbacks and window events `onOpenUrl` (`customdomain:open-url`),
+  `onPane`, `onReview` and `onResume`, with `OpenUrlDetail`, `PaneDetail`, `ReviewDetail` and `ResumeDetail` types.
+  After init the SDK sends `customdomain:capabilities` (`openUrl` is true only when you set `onOpenUrl`, `fetchToken`
+  only with `getToken`), and init carries the protocol number. New methods `appReturn(resume)` and `back()` send
+  `customdomain:app-return` and `customdomain:back` to the open widget. `@customdomain/react` re-exports the new types
+  and passes the callbacks through. Held back on purpose: `open({ requestUri })` (integrator OAuth, D36).
 - `customdomain-js/webhooks` (Node only): `verifyWebhook({ secret, headers, body })` checks a webhook delivery's
   signature with `timingSafeEqual` and refuses a stale (more than 300 seconds, in either direction), altered or
   wrongly signed one with a `WebhookVerificationError`. It reads the `CustomDomain-*`, `X-JE-*` or

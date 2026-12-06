@@ -272,6 +272,53 @@ export interface OpenConfig {
    * provider_unsupported, unknown_provider).
    */
   onFallback?: (detail: FallbackDetail) => void;
+  /**
+   * The widget asks the host to open a link itself (`customdomain:open-url`): a sign in, a Domain Connect page,
+   * a name server page or a setup guide. Setting this callback also tells the widget, in `customdomain:capabilities`,
+   * that this host opens links (`openUrl: true`); the sheet and app presentations then hand the sign in link here
+   * instead of opening a popup. Leave it out and nothing changes.
+   */
+  onOpenUrl?: (detail: OpenUrlDetail) => void;
+  /** The widget showed a pane (`customdomain:pane`): the screen name, its step and the domain. */
+  onPane?: (detail: PaneDetail) => void;
+  /** The person confirmed the Review pane (`customdomain:review`): how many records are added or replaced. */
+  onReview?: (detail: ReviewDetail) => void;
+  /** A same tab sign in returned and the setup went on (`customdomain:resume`). */
+  onResume?: (detail: ResumeDetail) => void;
+}
+
+/** Detail of a `customdomain:open-url` event: a link the widget wants the host to open. */
+export interface OpenUrlDetail {
+  url: string;
+  /** `signin`, `domain-connect`, `nameservers`, `docs` or `other` (native bridge only). */
+  kind?: string;
+  /** `card`, `sheet` or `app`. */
+  presentation: string;
+  provider: string;
+  /** The app link the sign in returns to (native bridge, return links on). */
+  appReturn?: string;
+}
+
+/** Detail of a `customdomain:pane` event. */
+export interface PaneDetail {
+  pane: string;
+  step: string;
+  domain?: string;
+  presentation: string;
+}
+
+/** Detail of a `customdomain:review` event. */
+export interface ReviewDetail {
+  domain: string;
+  add: number;
+  replace: number;
+  www: boolean;
+}
+
+/** Detail of a `customdomain:resume` event. */
+export interface ResumeDetail {
+  domain?: string;
+  presentation: string;
 }
 
 /** Detail of a `customdomain:removed` event: what happened to the domain's DNS records. */
@@ -284,9 +331,16 @@ export interface RemovedResult {
    * in_use (another application still serves the domain), not_needed.
    */
   records: string;
-  removed: Array<{ type: string; name: string; value: string }>;
-  restored: Array<{ type: string; name: string; value: string }>;
-  leftInPlace: Array<{ type: string; name: string; value: string }>;
+  /** How many records were removed, restored and left in place. The record lists stay in the widget. */
+  removedCount: number;
+  restoredCount: number;
+  leftInPlaceCount: number;
+  /** @deprecated The widget no longer sends record lists (EA8b); use the counts. Always undefined. */
+  removed?: Array<{ type: string; name: string; value: string }>;
+  /** @deprecated See `removed`. */
+  restored?: Array<{ type: string; name: string; value: string }>;
+  /** @deprecated See `removed`. */
+  leftInPlace?: Array<{ type: string; name: string; value: string }>;
   /** Integrator-supplied end-user id (OpenConfig.userId), echoed back. */
   user?: string;
 }
@@ -646,7 +700,14 @@ const EVT = {
   error: "customdomain:error",
   fallback: "customdomain:fallback",
   removed: "customdomain:removed",
+  openUrl: "customdomain:open-url",
+  pane: "customdomain:pane",
+  review: "customdomain:review",
+  resume: "customdomain:resume",
 } as const;
+
+/** The protocol version this SDK speaks (the widget's packages/widget/protocol.json, field `version`). Sent in init. */
+const PROTOCOL_VERSION = 1;
 
 /** A resume token is opaque and short: the same shape the widget accepts (anything else is not one). */
 const RESUME_TOKEN = /^[A-Za-z0-9._~-]{16,512}$/;
@@ -684,6 +745,8 @@ export class CustomDomain {
   private clientOpts: ClientOptions;
   private frame: HTMLIFrameElement | null = null;
   private msgHandler: ((e: MessageEvent) => void) | null = null;
+  /** Origin of the open widget frame: where host messages to it are addressed. */
+  private frameOrigin = "";
   private lastStatus = "INITIAL";
   private lastError: CloseDetail["error"];
 
@@ -862,6 +925,7 @@ export class CustomDomain {
         : { position: "fixed", inset: "0", width: "100%", height: "100%", border: "0", zIndex: "2147483647", background: "transparent" }
     );
     this.frame = frame;
+    this.frameOrigin = new URL(widgetBase).origin;
     const whiteLabel = container ? { ...(config.whiteLabel || {}), embedded: true } : config.whiteLabel;
 
     // Keep the FULL prefilledDomain (string or array) to forward to the widget
@@ -900,6 +964,11 @@ export class CustomDomain {
               widgetBase
             );
             inited = true;
+            // Say what this host can do (the widget waits for nothing: it works as before without this).
+            frame.contentWindow?.postMessage(
+              { type: "customdomain:capabilities", payload: capabilitiesFor(config) },
+              widgetBase
+            );
           } catch (e) {
             const err = new CustomDomainError(
               "GenericError",
@@ -974,6 +1043,22 @@ export class CustomDomain {
           // any records left for the user to delete) until the user closes it.
           config.onRemoved?.(payload as RemovedResult);
           dispatch(EVT.removed, payload);
+          break;
+        case "customdomain:open-url":
+          config.onOpenUrl?.(payload as OpenUrlDetail);
+          dispatch(EVT.openUrl, payload);
+          break;
+        case "customdomain:pane":
+          config.onPane?.(payload as PaneDetail);
+          dispatch(EVT.pane, payload);
+          break;
+        case "customdomain:review":
+          config.onReview?.(payload as ReviewDetail);
+          dispatch(EVT.review, payload);
+          break;
+        case "customdomain:resume":
+          config.onResume?.(payload as ResumeDetail);
+          dispatch(EVT.resume, payload);
           break;
         case "customdomain:token-expired": {
           // The widget needs another token: its own expired mid-setup, or (when
@@ -1074,6 +1159,7 @@ export class CustomDomain {
       background: "transparent",
     } as Partial<CSSStyleDeclaration>);
     this.frame = frame;
+    this.frameOrigin = u.origin;
     const cfg = config as OpenConfig | undefined;
     const handler = (e: MessageEvent) => {
       if (u.origin !== e.origin) return;
@@ -1133,12 +1219,45 @@ export class CustomDomain {
     }
   }
 
+  /**
+   * Hand the widget a resume token yourself: for a host that reads `?resume=` on its own (a router that strips the
+   * address first) or gets the token another way. open() already does this for a page whose address carries
+   * `?resume=`. Returns false when no widget is open or the token is not one. The widget redeems it once, and only
+   * for the domain it was opened with.
+   */
+  appReturn(resume: string): boolean {
+    if (typeof resume !== "string" || !RESUME_TOKEN.test(resume)) return false;
+    return this.toWidget("customdomain:app-return", { resume });
+  }
+
+  /** Tell the widget the host's back button was pressed (a webview host's Android back). It answers as to its close button. */
+  back(): boolean {
+    return this.toWidget("customdomain:back", {});
+  }
+
+  private toWidget(type: string, payload: unknown): boolean {
+    const w = this.frame?.contentWindow;
+    if (!w || !this.frameOrigin) return false;
+    try {
+      w.postMessage({ type, payload }, this.frameOrigin);
+      return true;
+    } catch {
+      return false; // frame gone
+    }
+  }
+
   private closeFrame() {
     if (this.msgHandler) window.removeEventListener("message", this.msgHandler);
     if (this.frame && this.frame.parentNode) this.frame.parentNode.removeChild(this.frame);
     this.frame = null;
+    this.frameOrigin = "";
     this.msgHandler = null;
   }
+}
+
+/** The `customdomain:capabilities` payload for a host's config: what it opens itself and whether it answers token requests. */
+function capabilitiesFor(config: OpenConfig) {
+  return { openUrl: typeof config.onOpenUrl === "function", fetchToken: typeof config.getToken === "function" };
 }
 
 /**
@@ -1155,6 +1274,7 @@ function buildInitPayload(
 ) {
   return {
     token: config.token,
+    protocol: PROTOCOL_VERSION,
     domain,
     dnsRecords: records,
     theme: config.theme,

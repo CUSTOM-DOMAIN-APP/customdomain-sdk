@@ -40,6 +40,10 @@ export type {
   PurchaseInitiated,
   RemovedResult,
   FallbackDetail,
+  OpenUrlDetail,
+  PaneDetail,
+  ReviewDetail,
+  ResumeDetail,
   CheckDomainResult,
   RailInfo,
   RailKey,
@@ -86,8 +90,13 @@ export interface CustomdomainEventHandlers {
    * UseCustomdomainResult.removeDomain} opens). The detail says what happened
    * to the DNS records the connection added: `records` is `removed`,
    * `partly_removed`, `kept`, `manual`, `in_use` or `not_needed`, with the
-   * `removed`, `restored` and `leftInPlace` record lists. The widget stays up
-   * on its summary until the user closes it.
+   * `removedCount`, `restoredCount` and `leftInPlaceCount` counts. The widget
+   * stays up on its summary until the user closes it.
+   *
+   * `onOpenUrl`, `onPane`, `onReview` and `onResume` are the SDK's own
+   * `OpenConfig` callbacks and ride straight through to it. Set `onOpenUrl`
+   * only if your app opens the links the widget hands over: setting it tells
+   * the widget so.
    */
   onRemoved?: (detail: RemovedResult) => void;
 }
