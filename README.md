@@ -301,6 +301,9 @@ CI runs all five on every pull request. The tests load the built `dist/index.js`
 the OAuth journey, the manual fallback, locale and white-label theming, sequential multi-domain,
 resume of a live domain, and share-link minting against a stub control plane with real wire shapes.
 
+A sixth check, `pnpm check:spec`, also runs in CI: every HTTP call the SDK and the widget make must be an
+operation in the pinned API spec (`spec/openapi-v1.yaml`; see `spec/README.md` to refresh it).
+
 ## Versioning and release
 
 [Semantic Versioning](https://semver.org/). The two published packages move in lockstep and share
