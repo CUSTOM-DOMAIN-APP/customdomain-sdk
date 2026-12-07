@@ -67,7 +67,7 @@ Minor release when cut (0.7.0): new options and a new error class on the existin
 ### Changed
 
 - **`customdomain-js`**: `RemovedResult` carries `removedCount`, `restoredCount` and `leftInPlaceCount`, which is what the
-  widget has sent since it stopped sending record lists. The `removed`, `restored` and `leftInPlace` record lists are now optional and deprecated
+  widget sends today. The `removed`, `restored` and `leftInPlace` record lists are now optional and deprecated
   (the widget no longer sends them).
 - **`customdomain-js`**: every call to the API now sends `CustomDomain-Version` with the date this release was built
   against. `new CustomDomain({ apiVersion: null })` sends none.
