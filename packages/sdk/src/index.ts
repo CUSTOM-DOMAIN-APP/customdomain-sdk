@@ -335,7 +335,7 @@ export interface RemovedResult {
   removedCount: number;
   restoredCount: number;
   leftInPlaceCount: number;
-  /** @deprecated The widget no longer sends record lists (EA8b); use the counts. Always undefined. */
+  /** @deprecated The widget no longer sends record lists; use the counts. Always undefined. */
   removed?: Array<{ type: string; name: string; value: string }>;
   /** @deprecated See `removed`. */
   restored?: Array<{ type: string; name: string; value: string }>;
