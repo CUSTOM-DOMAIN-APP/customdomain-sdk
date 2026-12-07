@@ -1,7 +1,7 @@
 /**
  * @customdomain/react — a thin, idiomatic React wrapper around `customdomain-js`.
  *
- * The vanilla SDK renders the widget in an iframe, exposes `window.customdomain`,
+ * The vanilla SDK renders the widget in an iframe, can expose `window.customdomain` on request,
  * and bridges the widget's postMessage protocol onto `customdomain:*` window
  * CustomEvents. This package surfaces that flow as a React hook
  * (`useCustomdomain`) and a declarative component (`<CustomdomainConnect>`),
@@ -166,8 +166,9 @@ const WRAPPER_ONLY_KEYS = [
 /** Resolve the SDK instance, or null during SSR. */
 function getSdk(): CustomDomain | null {
   if (typeof window === "undefined") return null;
-  // Importing the package registers `window.customdomain`; fall back to the
-  // imported singleton (identical object) for resilience.
+  // Importing the package no longer registers `window.customdomain` (opt in with
+  // installGlobal()); use it when present, else the imported singleton, which is
+  // the identical object.
   return window.customdomain ?? sdkSingleton;
 }
 

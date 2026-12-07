@@ -62,7 +62,23 @@ and certificate renewal for the lifetime of the connection.
 ## Methods
 
 The npm build exports `customdomain` (a ready instance) and the `CustomDomain` class. The hosted
-script exposes the same instance as `window.customdomain`.
+script exposes the same instance as `window.customdomain`. Importing the npm package does not
+touch `window`; see [Opting in to the global](#opting-in-to-the-global).
+
+### Opting in to the global
+
+The ES module and CJS builds are side effect free (the package declares `sideEffects` for only the
+global entries). If code outside your bundle expects `window.customdomain`, opt in:
+
+```ts
+import { installGlobal } from "customdomain-js";
+
+installGlobal(); // window.customdomain, then a customdomain:ready event
+installGlobal({ entriCompat: true }); // also window.entri and the onEntri* event aliases
+```
+
+Or import the entry that does both for you: `import "customdomain-js/global";`. The script tag
+build behaves the same way, so script tag users change nothing.
 
 | Method | Purpose |
 |---|---|
@@ -327,6 +343,13 @@ try {
 
 A `window.entri` compatibility shim is included, so moving over is a one-line script tag swap
 with no code changes.
+
+**Breaking change for npm users (unreleased).** The script tag build still installs `window.entri`
+and `window.customdomain`. The npm package no longer does on import. If you relied on that, add one
+line: `import "customdomain-js/global";` (both globals) or
+`installGlobal({ entriCompat: true })` from `customdomain-js`. Without it, `window.entri` is
+undefined. Whether this ships as a major or as a minor with a notice period is the maintainers'
+call at release.
 
 ## Support
 

@@ -40,6 +40,22 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: the SDK global is opt in for module users** (`customdomain-js`). Importing the ES
+  module or the CJS build no longer sets `window.customdomain`, no longer installs the
+  Entri-compatible `window.entri` surface, and no longer fires `customdomain:ready`. Call the
+  new `installGlobal()` (add `{ entriCompat: true }` for `window.entri`) or import the new
+  `customdomain-js/global` entry to get today's behavior. The script tag build
+  (`customdomain-sdk.js`) is unchanged and still sets both globals. `installEntriCompat` is now
+  exported from the main entry. `package.json` gains a `sideEffects` field naming only the
+  global entries, so bundlers can tree shake everything else. `@customdomain/react` is
+  unaffected: it uses the imported singleton when the global is absent.
+  **Release decision for the owner:** ship this as a major version, or as a documented minor with
+  a notice period (announce first, release later). Anyone who relied on `window.customdomain`
+  or `window.entri` after an `import` breaks until they add the opt in. No version bump is
+  made here.
+
 ## [0.6.0] (2026-11-12)
 
 ### Added
