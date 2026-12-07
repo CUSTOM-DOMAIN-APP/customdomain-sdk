@@ -40,6 +40,67 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ## [Unreleased]
 
+### Changed
+
+- `customdomain-js`: `RemovedResult` carries `removedCount`, `restoredCount` and `leftInPlaceCount`, which is what the
+  widget sends today. The `removed`, `restored` and `leftInPlace` record lists are now optional and deprecated
+  (the widget no longer sends them).
+
+### Fixed
+
+- `customdomain-js`: `open()` and `loadSharedFlow()` now also check that a message came from the widget frame itself,
+  not only from the widget origin. A message from any other window is ignored.
+
+- `customdomain-js`: after a same tab sign in the person lands back on your page with `?resume=<token>` in the
+  address, and the widget in its frame could not see it, so setup started over. `open()` now reads a well formed
+  token from the page address, hands it to the widget (`customdomain:app-return`) once the widget has taken its init
+  and shown its first step, and removes only `resume` from the address (the rest of the query and the fragment stay).
+  The token goes once per page load. Nothing changes for a page with no `?resume=`. The widget redeems it only for
+  an application with return links on.
+
+### Added
+
+- `customdomain-js`: the SDK now carries every message in the widget's protocol list (`protocol/protocol.json`,
+  refreshed to the widget's current file). New callbacks and window events `onOpenUrl` (`customdomain:open-url`),
+  `onPane`, `onReview` and `onResume`, with `OpenUrlDetail`, `PaneDetail`, `ReviewDetail` and `ResumeDetail` types.
+  After init the SDK sends `customdomain:capabilities` (`openUrl` is true only when you set `onOpenUrl`, `fetchToken`
+  only with `getToken`), and init carries the protocol number. New methods `appReturn(resume)` and `back()` send
+  `customdomain:app-return` and `customdomain:back` to the open widget. `@customdomain/react` re-exports the new types
+  and passes the callbacks through. Held back on purpose: `open({ requestUri })` (integrator sign in, not released yet).
+- `customdomain-js/webhooks` (Node only): `verifyWebhook({ secret, headers, body })` checks a webhook delivery's
+  signature with `timingSafeEqual` and refuses a stale (more than 300 seconds, in either direction), altered or
+  wrongly signed one with a `WebhookVerificationError`. It reads the `CustomDomain-*`, `X-JE-*` or
+  `JustEasy-*` header set, and takes `secret: [current, previous]` to accept the two signatures a delivery carries
+  during a secret rotation. The entry point is the only file that imports `node:crypto`; the browser and script
+  tag bundles do not.
+- `customdomain-js/webhooks`: `verifySignature(rawBody, headers, secret, toleranceSeconds?)`, the same check as
+  `verifyWebhook` with its arguments in a row. Its tests run the cases of the API's own signer tests
+  (`services/webhook/sign_test.go`), and it accepts either of two secrets during a rotation.
+- `customdomain-js/server` (server only): `createToken(request, { apiKey })` mints a widget token with
+  `POST /v1/tokens` from an API key or an application's client secret; `listConnections(query, { apiKey })` reads
+  every connection, following `next_cursor` page by page, and `listConnectionsPage` reads one page. Errors are a
+  `CustomDomainApiError` with `code`, `status`, `details` and `requestId`. The entry point refuses to run in a
+  page, and the browser and script tag bundles do not carry it.
+
+Minor release when cut: new options on the existing calls, no removed or renamed API.
+
+### Added
+
+- **`customdomain-js`**: `checkDomain` and `checkRecords` take `timeoutMs`, `signal` (an `AbortSignal`), `retries`
+  and `idempotencyKey`. `new CustomDomain({ timeoutMs, retries, apiVersion })` sets the defaults.
+- **`customdomain-js`**: `CustomDomainError.requestId`, the `X-Request-Id` of the response the error came from.
+- **`customdomain-js`**: a timeout throws a `CustomDomainError` with code `request_timeout`.
+- **`customdomain-js`**: the types `RequestOptions` and `ClientOptions` (also re-exported by `@customdomain/react`).
+
+### Changed
+
+- **`customdomain-js`**: every call to the API now sends `CustomDomain-Version` with the date this release was built
+  against. `new CustomDomain({ apiVersion: null })` sends none.
+- **`customdomain-js`**: a network failure, a timeout, a 429 or a 5xx is now retried up to twice with backoff and
+  jitter before the error is thrown, honouring `Retry-After` (waits over 30 seconds are not slept). A call that changes
+  something is retried only with an `Idempotency-Key`; the same key is sent on each retry.
+- **`customdomain-js`**: each attempt now times out after 30 seconds (`timeoutMs: 0` turns it off).
+
 ## [0.6.0] (2026-11-12)
 
 ### Added

@@ -67,12 +67,14 @@ script exposes the same instance as `window.customdomain`.
 | Method | Purpose |
 |---|---|
 | `open(config)` | Open the connect widget, or the flow `mode` names. Returns `{ close }`. |
-| `checkDomain(domain, { token, dnsRecords? })` | Pre-flight a domain: provider, which connection rails can run, root-domain support, record conflicts, and the Public Suffix List split. Pass `dnsRecords` to check conflicts against the records you intend to write. Every field is listed under [Pre-flight with `checkDomain`](#pre-flight-with-checkdomain). Throws a `CustomDomainError` with `status` set, see [Errors and retries](#errors-and-retries). |
+| `checkDomain(domain, { token, dnsRecords? })` | Pre-flight a domain: provider, which connection rails can run, root-domain support, record conflicts, and the Public Suffix List split. Pass `dnsRecords` to check conflicts against the records you intend to write. Every field is listed under [Pre-flight with `checkDomain`](#pre-flight-with-checkdomain). Throws a `CustomDomainError` with `status` set, see [Errors and retries](#errors-and-retries); both methods also take the [request options](#request-options). |
 | `checkRecords(domain, { token, dnsRecords })` | Check a record set against live public DNS. Resolves to `{ domain, inSync, records }`, one entry per record with the values observed. Throws like `checkDomain`. |
 | `purchaseDomain(config)` | Open the widget on the buy-a-domain screen. |
 | `removeDomain(config)` | Open the widget on the removal flow for a connected domain. Pass `connectionId`, or the domain as `domain` / `prefilledDomain`. Returns `{ close }`. See [Removing a domain](#removing-a-domain). |
 | `loadSharedFlow(url, config?)` | Resume a shared "finish setup" link with your branding. The link must be on the widget's own origin (`config.widgetBase`, or `https://app.customdomain.ai` by default), because the token you pass in `config` is sent to the page it opens. Any other link, a missing one or one that is not a URL included, throws a `CustomDomainError` with code `InvalidLinkError` and opens nothing, so a hand-off page can pass it the `link` query parameter as it arrives. |
 | `load()` | Resolves at once: the npm build is ready as soon as it is imported. It exists so code written for the hosted loader (`await customdomain.load()`) runs unchanged. It does not open anything; `open()` does. |
+| `appReturn(resume)` | Hand the open widget a resume token yourself (see [Signing in in the same tab](#signing-in-in-the-same-tab)). Returns `false` when no widget is open or the token is malformed. |
+| `back()` | Tell the open widget the host's back button was pressed (a webview). It answers as it does to its own close button. Returns `false` when no widget is open. |
 | `close()` | Close the widget. |
 
 ## Options
@@ -155,7 +157,11 @@ Every callback also arrives as a window `CustomEvent`, so you can listen from an
 | `customdomain:error` | `onError` | `{ code, message, title?, details? }`. `onError` receives a `CustomDomainError`. |
 | `customdomain:fallback` | `onFallback` | `{ reason, provider?, screen?, message? }`. Fires when the widget sends the user to copy records by hand instead of a one-click or sign-in flow. `reason` is one of `no_end_user_rail`, `conflicts_exceed_tolerance`, `provider_unsupported`, `unknown_provider`. |
 | `customdomain:purchase` | none | `{ domain, sessionId?, clientSecret?, url? }`: mount Stripe Embedded Checkout with `clientSecret`, then finalize with `POST /v1/registrar/fulfill`. |
-| `customdomain:removed` | `onRemoved` | `{ domain, connectionId?, records, removed, restored, leftInPlace, user? }`. Fires when a removal started with `removeDomain()` finishes. See [Removing a domain](#removing-a-domain). |
+| `customdomain:removed` | `onRemoved` | `{ domain, connectionId?, records, removedCount, restoredCount, leftInPlaceCount, user? }`. Fires when a removal started with `removeDomain()` finishes. See [Removing a domain](#removing-a-domain). |
+| `customdomain:open-url` | `onOpenUrl` | `{ url, kind?, presentation, provider, appReturn? }`. The widget asks you to open a link (a sign in, a Domain Connect page, a name server page, a setup guide). Setting `onOpenUrl` also tells the widget your app opens links, so the sheet and app presentations hand you the sign in link instead of opening a popup. |
+| `customdomain:pane` | `onPane` | `{ pane, step, domain?, presentation }`. The widget showed a pane. |
+| `customdomain:review` | `onReview` | `{ domain, add, replace, www }`. The person confirmed the Review pane. |
+| `customdomain:resume` | `onResume` | `{ domain?, presentation }`. A same tab sign in returned and setup went on. |
 | `customdomain:shared` | none | A shared setup link was created. |
 | `customdomain:request-close` | none | The user asked to close while `whiteLabel.delegateClose` is set; call `close()` when you are ready. |
 | `customdomain:doc-click` | none | The user opened a documentation link. |
@@ -197,7 +203,7 @@ finishes, `onRemoved` (and the `customdomain:removed` window event) receives:
 | `domain` | The domain that was removed. |
 | `connectionId` | The connection, when known. |
 | `records` | What happened to the DNS records: `removed` (every record we added is gone), `partly_removed`, `kept` (the user kept them), `manual` (the user deletes them; the widget listed how), `in_use` (another application still serves the domain) or `not_needed`. |
-| `removed`, `restored`, `leftInPlace` | Lists of `{ type, name, value }` records: deleted, put back to their earlier value, and left at the provider. |
+| `removedCount`, `restoredCount`, `leftInPlaceCount` | How many records were deleted, put back to their earlier value, and left at the provider. The record lists stay in the widget. |
 | `user` | The `userId` you passed to `open`, echoed back. |
 
 The widget stays on its summary, with any records left for the user to delete, until the user
@@ -238,6 +244,18 @@ customdomain.open({
 ```
 
 More on lasting API keys: [Secure sign-in](https://docs.customdomain.ai/docs/guides/secure-sign-in#reconnect).
+
+## Signing in in the same tab
+
+Where a sign in cannot open a window (a phone browser, an in-app browser), the widget sends the person to the
+provider in the same tab, and the provider sends them back to your page with `?resume=<token>` in the address.
+Call `open()` again on that page, as you did the first time. The SDK reads the token, hands it to the widget
+once it is running, and takes `resume` out of the address (the rest of the address stays), so setup carries on
+where it stopped. There is nothing to configure.
+
+If your router removes `?resume=` before you open the widget, read it first and pass it on with
+`customdomain.appReturn(token)` after `open()`. The widget redeems a token once, and only for the domain it was
+opened with, so open it with the same domain.
 
 ## Pre-flight with `checkDomain`
 
@@ -298,30 +316,125 @@ The exported types `CheckDomainResult`, `RailInfo`, `RailKey`, `DnsHostingVerdic
 
 `checkDomain` and `checkRecords` throw a `CustomDomainError` when the control plane answers with
 an error, and `onError` receives one when the widget reports an error. The class carries `code`,
-`message`, `details?` and `status?`.
+`message`, `details?`, `status?` and `requestId?`.
 
 - `status` is the HTTP status of the response the error came from. It is unset on errors raised
-  by the widget (`onError`) or by the SDK itself, such as a `container` that matches nothing or a
-  `loadSharedFlow` link on another origin.
-- Safe to retry: a `status` of 429 or any 5xx. Wait a moment and send the same call again. A
-  network failure never becomes a `CustomDomainError`: `fetch` rejects with a plain `TypeError`,
-  which is also safe to retry.
-- Not safe to retry as is: any other 4xx. The same request gets the same answer until something
-  changes: the token (expired, or minted for another application), the domain, or the records.
+  by the widget (`onError`) or by the SDK itself, such as a `container` that matches nothing, a
+  `loadSharedFlow` link on another origin or a timeout (`code: "request_timeout"`).
+- `requestId` is the `X-Request-Id` of the response. Quote it when you contact support.
+- The SDK retries for you. A network failure, a timeout, a 429 and any 5xx are sent again up to
+  twice, with a growing, jittered pause, and a `Retry-After` is honoured (a wait over 30 seconds is
+  not slept: the error is thrown). A network failure that outlasts the retries is the plain
+  `TypeError` `fetch` raised.
+- Not retried: any other 4xx. The same request gets the same answer until something changes: the
+  token (expired, or minted for another application), the domain, or the records.
 - A successful `checkDomain` with `detectionError: "resolver"` is transient too: the DNS lookup
   failed, so check again before telling the user anything.
+
+### Request options
+
+Every call to the API accepts these, next to `token`. Set the first three as defaults with
+`new CustomDomain({ timeoutMs, retries, apiVersion })`; a per call value wins.
+
+| Option | Meaning |
+|---|---|
+| `timeoutMs` | Give up on one attempt after this long. Default `30000`; `0` turns it off. |
+| `signal` | An `AbortSignal`. Aborting rejects with the signal's reason and sends nothing again. |
+| `retries` | Retries after the first attempt. Default `2`; `0` turns them off. |
+| `idempotencyKey` | Sent as `Idempotency-Key`, and sent again unchanged on every retry. |
+| `apiVersion` (client only) | The API date sent as `CustomDomain-Version` on every call. Default: the date this release was built against; `null` sends none. |
+
+A call that changes something is retried only when it carries an `Idempotency-Key`; the SDK
+generates one for the calls that accept it. `checkDomain` and `checkRecords` only read, so they
+retry without one.
 
 ```ts
 import { customdomain, CustomDomainError } from "customdomain-js";
 
+const ctrl = new AbortController();
 try {
-  await customdomain.checkDomain("acme.com", { token });
+  await customdomain.checkDomain("acme.com", { token, timeoutMs: 5000, signal: ctrl.signal });
 } catch (err) {
-  const transient = err instanceof CustomDomainError ? err.status === 429 || (err.status ?? 0) >= 500 : err instanceof TypeError;
-  if (transient) scheduleRetry();
-  else showError(err);
+  if (err instanceof CustomDomainError) showError(err, err.requestId);
+  else throw err;
 }
 ```
+
+## Verifying webhooks (Node)
+
+Deliveries are signed. `customdomain-js/webhooks` is a Node only entry point (it imports `node:crypto`, and the
+browser bundle never does) that checks one delivery and refuses a stale or altered one.
+
+```ts
+import express from "express";
+import { verifyWebhook, WebhookVerificationError } from "customdomain-js/webhooks";
+
+app.post("/hooks/customdomain", express.raw({ type: "application/json" }), (req, res) => {
+  try {
+    const { eventId } = verifyWebhook({
+      secret: process.env.CUSTOMDOMAIN_WEBHOOK_SECRET!, // the whsec_ value from createWebhook
+      headers: req.headers,
+      body: req.body, // the raw bytes, not a parsed object
+    });
+    // Delivery is at least once with no ordering guarantee: skip an eventId you have already handled.
+    res.sendStatus(204);
+  } catch (err) {
+    if (err instanceof WebhookVerificationError) return res.sendStatus(400); // err.code says why
+    throw err;
+  }
+});
+```
+
+- **What is signed:** `<timestamp>.<raw body>`, with HMAC-SHA256 under the endpoint secret. The header value is
+  `sha256=<hex>`. The compare is constant time (`timingSafeEqual`).
+- **Time window:** a delivery whose timestamp is more than 300 seconds from now, early or late, is refused, even
+  with a correct signature. Change it with `toleranceSeconds`; the default matches the server.
+- **Both header sets:** every delivery carries the same signature and timestamp as `CustomDomain-Signature` and
+  `CustomDomain-Timestamp`, as `X-JE-Signature` and `X-JE-Timestamp`, and as `JustEasy-Signature-V3` and
+  `JustEasy-Timestamp`. The helper reads the first complete pair, in that order, so old and new receivers both work.
+  `CustomDomain-Event-Id` (or `X-JE-Event-Id`) is returned as `eventId`.
+- **Secret rotation:** while a rotation's overlap window is open the signature header holds two values joined by a
+  comma, the new secret first. Pass `secret: [newSecret, previousSecret]` and either one verifies;
+  `secretIndex` says which matched. Pass just the new secret once the window ends.
+- **Errors:** `WebhookVerificationError.code` is `missing_secret`, `missing_signature`, `malformed_timestamp`,
+  `timestamp_outside_tolerance`, `malformed_signature` or `signature_mismatch`.
+- **Arguments in a row:** `verifySignature(rawBody, headers, secret, toleranceSeconds?)` is the same check, for a
+  receiver that already holds the four values. It returns and throws what `verifyWebhook` does.
+
+## Server helpers: mint a token, list connections
+
+`customdomain-js/server` is for your backend. It mints the widget token and reads your connections, so you do not
+write those two calls by hand. It needs Node 18 or newer (a global `fetch`) and refuses to run in a page, because
+an API key or a client secret must never be in one.
+
+```ts
+import { createToken, listConnections, CustomDomainApiError } from "customdomain-js/server";
+
+const auth = { apiKey: process.env.CUSTOMDOMAIN_API_KEY };
+
+// POST /v1/tokens. Send `token` to the browser for open({ token }).
+const { token, expires_in } = await createToken(
+  { application_id: "app_123", domain: "shop.example.com", end_user_ref: user.id },
+  auth,
+);
+
+// GET /v1/connections, every page: next_cursor is followed for you.
+for await (const connection of listConnections({ status: "live" }, auth)) {
+  console.log(connection.domain, connection.status);
+}
+```
+
+- **Field names are the API's own** (`application_id`, `end_user_ref`, `next_cursor`), as the REST reference
+  spells them.
+- **`createToken`** takes an `apiKey` in the options, or the application's `client_secret` in the request, and not
+  both. `scope: "app"` mints a token for your server; never hand that one to a browser.
+- **`listConnections`** is an async iterator over every matching row. Filters: `app_id`, `status`, `dns_hosting`,
+  `end_user_ref`. `limit` is the page size (1 to 1000), not a cap: `break` out of the loop when you have enough.
+  `cursor` starts from a saved place. `listConnectionsPage(query, auth)` returns one page as
+  `{ connections, count, next_cursor }`.
+- **Errors:** a refusal from the API is a `CustomDomainApiError` with `code`, `status`, `details` and `requestId`.
+  A 429 or a 5xx can be retried after a pause.
+- **Options:** `apiBase`, your own `fetch`, and an `AbortSignal` as `signal`.
 
 ## Migrating from Entri
 
