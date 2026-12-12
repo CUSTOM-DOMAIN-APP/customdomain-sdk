@@ -328,6 +328,10 @@ try {
 A `window.entri` compatibility shim is included, so moving over is a one-line script tag swap
 with no code changes.
 
+## Pricing and coverage
+
+CustomDomain™ plans start at $99 a month. No plan has a free trial, and Sandbox stays free for testing. See [customdomain.ai/pricing](https://customdomain.ai/pricing) for the plans and what each includes.
+
 ## Support
 
 - **Docs:** [docs.customdomain.ai](https://docs.customdomain.ai/docs)

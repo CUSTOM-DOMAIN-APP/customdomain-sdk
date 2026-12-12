@@ -322,6 +322,10 @@ a release that silently never fires produces no failing check anywhere else.
 - 116 of the 178 catalogued providers have no usable delegated write API, so their users get the guided manual flow. Verified against `GET https://api.customdomain.ai/v1/providers/census` on 2026-10-09: 178 catalogued, 55 provider API, 6 OAuth, 1 Domain Connect, 116 manual (62 with an automatic write path).
 - Widget tokens must be minted by your server. There is no browser-safe API key, by design.
 
+## Pricing and coverage
+
+CustomDomain™ plans start at $99 a month. No plan has a free trial, and Sandbox stays free for testing. See [customdomain.ai/pricing](https://customdomain.ai/pricing) for the plans and what each includes.
+
 ## Related
 
 - [docs](https://github.com/CUSTOM-DOMAIN-APP/docs): source of [docs.customdomain.ai](https://docs.customdomain.ai/docs)
