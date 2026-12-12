@@ -7,7 +7,7 @@
 
 The official JavaScript SDK for [CustomDomain™](https://customdomain.ai). Let your users connect
 **their own domain** (`acme.com`, not `acme.yourapp.com`) to your SaaS in one click. Provider
-detection across 178 DNS and registrar providers, the DNS records, domain verification and the TLS certificate
+detection across the DNS and registrar providers on the [live provider list](https://api.customdomain.ai/v1/providers/census), the DNS records, domain verification and the TLS certificate
 all happen behind the scenes: you open a widget and listen for one event.
 
 [Website](https://customdomain.ai) · [Docs](https://docs.customdomain.ai/docs) · [Console](https://app.customdomain.ai) · [Widget and SDK reference](https://docs.customdomain.ai/docs/widget-sdk/reference) · [Changelog](https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/blob/main/CHANGELOG.md)
@@ -323,9 +323,9 @@ try {
 }
 ```
 
-## Migrating from Entri
+## Migrating from the incumbent
 
-A `window.entri` compatibility shim is included, so moving over is a one-line script tag swap
+A `window.entri` compatibility shim is included, so moving over from the incumbent is a one-line script tag swap
 with no code changes.
 
 ## Pricing and coverage

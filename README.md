@@ -319,7 +319,7 @@ a release that silently never fires produces no failing check anywhere else.
 ## Known limitations
 
 - `@customdomain/widget` is `private: true` and served hosted from app.customdomain.ai. You cannot self-host that bundle, and the copy here exists for CI's browser simulation.
-- 116 of the 178 catalogued providers have no usable delegated write API, so their users get the guided manual flow. Verified against `GET https://api.customdomain.ai/v1/providers/census` on 2026-10-09: 178 catalogued, 55 provider API, 6 OAuth, 1 Domain Connect, 116 manual (62 with an automatic write path).
+- Providers without a usable delegated write API get the guided manual flow. The counts per mode (provider API, OAuth, Domain Connect, manual) change as providers are added, so read them from the live list: `GET https://api.customdomain.ai/v1/providers/census`.
 - Widget tokens must be minted by your server. There is no browser-safe API key, by design.
 
 ## Pricing and coverage
