@@ -199,6 +199,10 @@ More on lasting API keys: [Secure sign-in](https://docs.customdomain.ai/docs/gui
 `logo` on a small light plate in dark mode when you have no `logoDark`. Both are part of the
 `WhiteLabel` type.
 
+## Pricing and coverage
+
+CustomDomain™ plans start at $99 a month. No plan has a free trial, and Sandbox stays free for testing. See [customdomain.ai/pricing](https://customdomain.ai/pricing) for the plans and what each includes.
+
 ## Support
 
 - **Docs:** [docs.customdomain.ai](https://docs.customdomain.ai/docs)

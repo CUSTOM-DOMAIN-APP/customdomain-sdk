@@ -40,6 +40,14 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ## [Unreleased]
 
+## [0.6.1] (unreleased)
+
+Documentation only. No code change in either package.
+
+### Changed
+
+- `customdomain-js` and `@customdomain/react`: the package readmes, and the repository readme, gain a "Pricing and coverage" section that links to [customdomain.ai/pricing](https://customdomain.ai/pricing) and says plans start at $99 a month with no free trial. The typed provider counts in the readmes and `llms.txt` are replaced by a link to the live provider list, and the migration heading no longer names the incumbent.
+
 ## [0.6.0] (2026-11-12)
 
 ### Added
