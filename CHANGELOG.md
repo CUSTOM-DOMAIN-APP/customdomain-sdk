@@ -40,7 +40,7 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ## [Unreleased]
 
-## [0.6.1] (unreleased)
+## [0.6.1] (2026-12-15)
 
 Documentation only. No code change in either package.
 
