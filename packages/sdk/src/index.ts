@@ -17,6 +17,10 @@
  */
 
 import { installEntriCompat } from "./compat";
+import { ChallengeRequiredError, CustomDomainError, sendJson, type ClientOptions, type RequestOptions } from "./transport";
+
+export { ChallengeRequiredError, CustomDomainError };
+export type { ClientOptions, RequestOptions };
 
 export type DNSRecordType = "A" | "AAAA" | "CNAME" | "CAA" | "MX" | "NS" | "TXT" | "SPFM" | "REDIR301";
 
@@ -621,33 +625,48 @@ function tokenRequestFrom(payload: unknown): TokenRequest {
   return request;
 }
 
+const DEFAULT_API = "https://api.customdomain.ai";
+
 /**
- * Thrown by `checkDomain` and `checkRecords`, passed to `onError`, and the
- * shape of the `customdomain:error` event detail.
- *
- * `status` is the HTTP status of the control plane response the error came
- * from. It is unset when the error was raised by the widget or by the SDK
- * itself (an `onError` call, a missing `container`). Retry guidance: a 429 or
- * any 5xx is transient, so the same call can be retried after a pause; a 4xx
- * other than 429 answers the same way until the request changes (the token,
- * the domain, the records). A network failure never reaches this class: fetch
- * rejects with a plain `TypeError`, which is also safe to retry.
+ * A secret key must never reach a browser: a cd_live_ or cd_test_ API key (older
+ * keys: sk_live_ / sk_test_) or an application client secret (sk_ plus hex). A widget
+ * token is a JWT, so it never starts with either prefix.
  */
-export class CustomDomainError extends Error {
-  code: string;
-  details?: string;
-  /** HTTP status of the control plane response, when there was one. */
-  readonly status?: number;
-  constructor(code: string, message: string, details?: string, status?: number) {
-    super(message);
-    this.code = code;
-    this.details = details;
-    this.status = status;
-    this.name = "CustomDomainError";
+const SECRET_KEY_PREFIX = /^(?:cd_(?:live|test)_|sk_)/;
+
+/**
+ * Throws a CustomDomainError (code `secret_key_in_browser`) when the SDK runs in a
+ * browser and `token` is a secret key, before anything is sent or framed. The value
+ * is never put in the message. Server side (no `window`) it does nothing.
+ */
+function assertNoSecretKeyInBrowser(token: unknown): void {
+  if (typeof window === "undefined") return;
+  if (typeof token === "string" && SECRET_KEY_PREFIX.test(token.trim())) {
+    throw new CustomDomainError(
+      "secret_key_in_browser",
+      "A secret API key was passed to the CustomDomain SDK in a browser. Mint a short-lived widget token on your server with POST /v1/tokens and pass that instead."
+    );
   }
 }
 
-const DEFAULT_API = "https://api.customdomain.ai";
+/**
+ * One DNS record value in a form that compares exactly. Case is folded only where DNS
+ * itself ignores it (host names, addresses, CAA); TXT keeps its case. Quotes around a
+ * TXT value are removed, its quoted chunks are joined the way a resolver joins them,
+ * and runs of whitespace become one space. A trailing dot on a host name is removed.
+ */
+function normalizeRecordValue(type: string, value: unknown): string {
+  const raw = typeof value === "string" ? value : String(value ?? "");
+  const t = type.toUpperCase();
+  if (t === "TXT") {
+    const chunks = [...raw.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]);
+    const joined = chunks.length ? chunks.join("") : raw;
+    return joined.replace(/\s+/g, " ").trim();
+  }
+  let v = raw.replace(/"/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  v = v.replace(/\.+$/, "");
+  return v;
+}
 const DEFAULT_WIDGET = "https://app.customdomain.ai";
 /** Spec §1.7 sandbox: popups must escape so provider OAuth can open. */
 const DEFAULT_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox";
@@ -678,12 +697,18 @@ function dispatch(name: string, detail: unknown) {
 
 export class CustomDomain {
   private apiBase: string;
+  private clientOpts: ClientOptions;
   private frame: HTMLIFrameElement | null = null;
   private msgHandler: ((e: MessageEvent) => void) | null = null;
   private lastStatus = "INITIAL";
   private lastError: CloseDetail["error"];
 
-  constructor(opts: { apiBase?: string } = {}) {
+  /**
+   * `apiBase`, `timeoutMs`, `retries` and `apiVersion` are defaults for every call this client makes
+   * to the API; each call can override `timeoutMs` and `retries` (see `RequestOptions`).
+   */
+  constructor(opts: ClientOptions = {}) {
+    this.clientOpts = opts;
     this.apiBase = opts.apiBase || DEFAULT_API;
   }
 
@@ -705,16 +730,19 @@ export class CustomDomain {
    */
   async checkDomain(
     domain: string,
-    cfg: { token: string; apiBase?: string; dnsRecords?: DNSRecord[] }
+    cfg: { token: string; apiBase?: string; dnsRecords?: DNSRecord[] } & RequestOptions
   ): Promise<CheckDomainResult> {
+    assertNoSecretKeyInBrowser(cfg.token);
     const records = cfg.dnsRecords?.map((rec) => ({ type: rec.type, host: rec.host, value: rec.value }));
-    const res = await fetch(`${cfg.apiBase || this.apiBase}/v1/domains:check`, {
+    const r = await sendJson({
+      url: `${cfg.apiBase || this.apiBase}/v1/domains:check`,
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${cfg.token}` },
-      body: JSON.stringify(records?.length ? { domain, records } : { domain }),
+      token: cfg.token,
+      body: records?.length ? { domain, records } : { domain },
+      readOnly: true, // a pre-flight reads and changes nothing, so it is safe to retry
+      call: cfg,
+      defaults: this.clientOpts,
     });
-    if (!res.ok) throw await toError(res);
-    const r = await res.json();
     // The API speaks snake_case; adapt to the camelCase view exactly once here
     // so no caller ever reads the wrong field.
     return {
@@ -782,20 +810,23 @@ export class CustomDomain {
    */
   async checkRecords(
     domain: string,
-    cfg: { token: string; dnsRecords: DNSRecord[]; apiBase?: string }
+    cfg: { token: string; dnsRecords: DNSRecord[]; apiBase?: string } & RequestOptions
   ): Promise<CheckRecordsResult> {
+    assertNoSecretKeyInBrowser(cfg.token);
     const baseline = (cfg.dnsRecords || []).map((r) => ({
       subdomain: relativeHost(r.host, domain),
       type: r.type,
       values: [r.value],
     }));
-    const res = await fetch(`${cfg.apiBase || this.apiBase}/v1/monitor:check`, {
+    const r = await sendJson({
+      url: `${cfg.apiBase || this.apiBase}/v1/monitor:check`,
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${cfg.token}` },
-      body: JSON.stringify({ domain, baseline }),
+      token: cfg.token,
+      body: { domain, baseline },
+      readOnly: true, // a check reads live DNS and changes nothing, so it is safe to retry
+      call: cfg,
+      defaults: this.clientOpts,
     });
-    if (!res.ok) throw await toError(res);
-    const r = await res.json();
     // The control plane emits `{domain, drift: bool, records: [{subdomain, type,
     // verdict, drift, expected, observed}]}` (monitor.go:169-193) — the observed
     // values live INSIDE each record, and `observed` is `omitempty`, so a record
@@ -812,7 +843,10 @@ export class CustomDomain {
         (x) => (x.subdomain || "") === b.subdomain && (x.type || "").toUpperCase() === b.type.toUpperCase()
       );
       const values = o?.observed || o?.values || [];
-      const ok = b.values.every((v) => values.some((got) => got.toLowerCase().includes(v.toLowerCase())));
+      // Exact match on normalized values. A value that merely CONTAINS the expected one
+      // (a longer TXT, a different host that ends the same) is not the record.
+      const seen = values.map((got) => normalizeRecordValue(b.type, got));
+      const ok = b.values.every((v) => seen.includes(normalizeRecordValue(b.type, v)));
       return { host: b.subdomain || "@", type: b.type, ok, observed: values };
     });
     // `drift` is a BOOLEAN here and is always present, so it must be tested for
@@ -824,6 +858,7 @@ export class CustomDomain {
 
   /** Open the embedded modal to connect a domain (the incumbent's modal-open method). */
   open(config: OpenConfig): { close: () => void } {
+    assertNoSecretKeyInBrowser(config.token);
     this.closeFrame(); // one modal at a time
     this.lastStatus = "INITIAL";
     this.lastError = undefined;
@@ -861,6 +896,10 @@ export class CustomDomain {
 
     const handler = (e: MessageEvent) => {
       if (new URL(widgetBase).origin !== e.origin) return; // origin-checked
+      // Source-checked too: only a message from this widget frame counts. Another frame or
+      // window on the same origin, or a frame that is already gone (no window), is ignored.
+      const from = frame.contentWindow;
+      if (!from || e.source !== from) return;
       const { type, payload } = e.data || {};
       switch (type) {
         case "customdomain:ready":
@@ -964,7 +1003,10 @@ export class CustomDomain {
           // waiting for a token that never comes.
           Promise.resolve()
             .then(() => config.getToken!(tokenRequestFrom(payload)))
-            .then((tok) => reply(typeof tok === "string" && tok ? tok : null))
+            .then((tok) => {
+              assertNoSecretKeyInBrowser(tok); // never hand a secret key to the frame
+              reply(typeof tok === "string" && tok ? tok : null);
+            })
             .catch(() => reply(null));
           break;
         }
@@ -1005,6 +1047,7 @@ export class CustomDomain {
    * `InvalidLinkError`, and nothing is framed or closed.
    */
   loadSharedFlow(url: string, config?: Partial<OpenConfig>): { close: () => void } {
+    assertNoSecretKeyInBrowser(config?.token);
     const widget = new URL(config?.widgetBase || DEFAULT_WIDGET);
     const refused = () =>
       new CustomDomainError(
@@ -1042,6 +1085,9 @@ export class CustomDomain {
     const cfg = config as OpenConfig | undefined;
     const handler = (e: MessageEvent) => {
       if (u.origin !== e.origin) return;
+      // Only a message from the shared-flow frame itself counts (see open()).
+      const from = frame.contentWindow;
+      if (!from || e.source !== from) return;
       const { type, payload } = e.data || {};
       if (type === "customdomain:ready") {
         // Post the stored config/whiteLabel into the iframe the way open() does,
@@ -1219,15 +1265,6 @@ function savedAccess(a: any): SavedAccess {
     ...(a.key_expires_at != null ? { keyExpiresAt: a.key_expires_at } : {}),
     ...(a.last_used_at != null ? { lastUsedAt: a.last_used_at } : {}),
   };
-}
-
-async function toError(res: Response): Promise<CustomDomainError> {
-  try {
-    const body = await res.json();
-    return new CustomDomainError(body.code || `http_${res.status}`, body.title || res.statusText, body.details, res.status);
-  } catch {
-    return new CustomDomainError(`http_${res.status}`, res.statusText, undefined, res.status);
-  }
 }
 
 /** Default singleton, attached to window in browsers. */
