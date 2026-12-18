@@ -13,6 +13,21 @@ const WIDGET = "https://widget.test";
 let posted;
 let events;
 
+// The one window every stand-in frame exposes, so a message "from the widget frame" has a source
+// to name. Node's MessageEvent only takes a MessagePort as `source`, so it is set on the event.
+const frameWindow = {
+  postMessage(message, targetOrigin) {
+    posted.push({ message, targetOrigin });
+  },
+};
+
+/** A message event as the browser makes it: from `origin`, sent by `source` (the widget frame by default). */
+function messageEvent(init, source = frameWindow) {
+  const e = new MessageEvent("message", init);
+  Object.defineProperty(e, "source", { value: source });
+  return e;
+}
+
 function fakeFrame() {
   return {
     style: {},
@@ -21,11 +36,7 @@ function fakeFrame() {
     setAttribute(k, v) {
       this.attrs[k] = v;
     },
-    contentWindow: {
-      postMessage(message, targetOrigin) {
-        posted.push({ message, targetOrigin });
-      },
-    },
+    contentWindow: frameWindow,
   };
 }
 
@@ -56,7 +67,7 @@ afterEach(() => {
 
 /** Deliver a message from the widget, as its iframe would. */
 function fromWidget(type, payload) {
-  window.dispatchEvent(new MessageEvent("message", { data: { type, payload }, origin: WIDGET }));
+  window.dispatchEvent(messageEvent({ data: { type, payload }, origin: WIDGET }));
 }
 
 /** The `customdomain:init` the SDK posts once the widget says it is ready. */
@@ -122,12 +133,56 @@ test("a message from another origin is ignored", () => {
   const seen = [];
   sdk.open({ applicationId: "app_1", token: "tok", widgetBase: WIDGET, mode: "reconnect", onSuccess: (r) => seen.push(r) });
   window.dispatchEvent(
-    new MessageEvent("message", {
+    messageEvent({
       data: { type: "customdomain:success", payload: { reconnected: true } },
       origin: "https://elsewhere.test",
     })
   );
   assert.deepEqual(seen, []);
+  sdk.close();
+});
+
+test("a message from the widget origin whose source is not the widget frame is ignored", async () => {
+  const seen = [];
+  const calls = [];
+  const sdk = new CustomDomain();
+  sdk.open({
+    applicationId: "app_1",
+    token: "tok",
+    widgetBase: WIDGET,
+    onSuccess: (r) => seen.push(r),
+    getToken: (...a) => (calls.push(a), "stolen"),
+  });
+  const other = { postMessage() {} };
+  for (const source of [other, null]) {
+    // ready: the init (and the token inside it) must not be posted to a stranger's request.
+    window.dispatchEvent(messageEvent({ data: { type: "customdomain:ready" }, origin: WIDGET }, source));
+    window.dispatchEvent(messageEvent({ data: { type: "customdomain:success", payload: { ok: true } }, origin: WIDGET }, source));
+    window.dispatchEvent(
+      messageEvent({ data: { type: "customdomain:token-expired", payload: { domain: "a.example.com" } }, origin: WIDGET }, source)
+    );
+  }
+  await settle();
+  assert.deepEqual(posted, [], "something was posted after a message from another source");
+  assert.deepEqual(seen, []);
+  assert.deepEqual(calls, []);
+  // The widget frame itself is still heard.
+  fromWidget("customdomain:success", { ok: true });
+  assert.deepEqual(seen, [{ ok: true }]);
+  sdk.close();
+});
+
+test("loadSharedFlow ignores a message from the widget origin whose source is not its frame", () => {
+  const seen = [];
+  const sdk = new CustomDomain();
+  sdk.loadSharedFlow(`${WIDGET}/s/x`, { applicationId: "app_1", token: "tok", widgetBase: WIDGET, onSuccess: (r) => seen.push(r) });
+  const other = { postMessage() {} };
+  window.dispatchEvent(messageEvent({ data: { type: "customdomain:ready" }, origin: WIDGET }, other));
+  window.dispatchEvent(messageEvent({ data: { type: "customdomain:success", payload: { ok: true } }, origin: WIDGET }, other));
+  assert.deepEqual(posted, []);
+  assert.deepEqual(seen, []);
+  fromWidget("customdomain:ready");
+  assert.equal(posted.length, 1, "the widget frame's own ready was not answered");
   sdk.close();
 });
 
@@ -514,7 +569,7 @@ test("a token-expired message from another origin is ignored", async () => {
   sdk.open({ applicationId: "app_1", token: "tok", widgetBase: WIDGET, getToken: (...a) => (calls.push(a), "stolen") });
   initPayload();
   window.dispatchEvent(
-    new MessageEvent("message", {
+    messageEvent({
       data: { type: "customdomain:token-expired", payload: { domain: "shop.example.com", reason: "bind" } },
       origin: "https://elsewhere.test",
     })
