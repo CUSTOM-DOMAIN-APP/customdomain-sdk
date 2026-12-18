@@ -19,6 +19,13 @@ node scripts/check-spec-contract.mjs
 Review the diff like any other change. The spec is additive-only within `/v1`, so a refresh should
 only add operations; a removed operation the SDK still calls fails the check, which is the point.
 
+To check against the live spec instead of the pinned copy:
+
+```sh
+curl -s https://api.customdomain.ai/v1/openapi.json -o /tmp/openapi.json
+node scripts/check-spec-contract.mjs --spec /tmp/openapi.json
+```
+
 ## Calls the spec does not list
 
 `NOT_IN_PUBLIC_SPEC` in the script names the few routes the widget calls that the public spec

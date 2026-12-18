@@ -17,7 +17,10 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE_DIRS = ["packages/sdk/src", "packages/widget/src"];
-const SPEC = "spec/openapi-v1.yaml";
+// The pinned copy by default; `--spec <file.json>` checks against another copy, such as the
+// live https://api.customdomain.ai/v1/openapi.json saved to a file.
+const specArg = process.argv.indexOf("--spec");
+const SPEC = specArg > 0 && process.argv[specArg + 1] ? process.argv[specArg + 1] : "spec/openapi-v1.yaml";
 const METHODS = ["get", "put", "post", "delete", "patch", "options", "head"];
 
 // Calls the code makes that the public spec deliberately does not list. Each
@@ -29,6 +32,14 @@ const NOT_IN_PUBLIC_SPEC = {
 
 // ---- the spec: "METHOD /path" for every operation under `paths:` ----
 function readSpec(file) {
+  if (file.endsWith(".json")) {
+    const doc = JSON.parse(readFileSync(file, "utf8"));
+    return Object.entries(doc.paths || {}).flatMap(([path, item]) =>
+      Object.keys(item)
+        .filter((m) => METHODS.includes(m))
+        .map((m) => ({ method: m.toUpperCase(), path: path.replace(/^\/v1(?=\/)/, "") }))
+    );
+  }
   const ops = [];
   let inPaths = false;
   let path = null;
@@ -98,6 +109,17 @@ function readCalls(file) {
     calls.push({ method, path: normalize(url[1]), where: where(m.index) });
   }
 
+  // sendJson({ url: `${base}/v1/x`, method: "POST", ... }) from the SDK transport; no method means GET
+  const sendRe = /^sendJson\(\s*\{\s*url:\s*`([^`]*\/v1\/[^`]*)`\s*,([\s\S]*?)\}\s*\)/;
+  let sendRead = 0;
+  for (const m of src.matchAll(/\bsendJson\(/g)) {
+    const call = src.slice(m.index, m.index + 600).match(sendRe);
+    if (!call) continue;
+    sendRead++;
+    const method = call[2].match(/method:\s*"([A-Z]+)"/)?.[1] || "GET";
+    calls.push({ method, path: normalize(call[1]), where: where(m.index) });
+  }
+
   // Blind-spot guard: count every request site, then subtract the ones read
   // above and the widget's own request helper (it forwards a `path` variable;
   // its callers are the read sites). Anything left is a call this script cannot
@@ -106,13 +128,17 @@ function readCalls(file) {
   const reqRead = (src.match(reqRe) || []).length;
   const reqForwarded = (src.match(/\bthis\.req(?:Ex)?(?:<[^>]*>)?\(method,/g) || []).length;
   const fetchSites = (src.match(/\bfetch\(/g) || []).length;
-  const fetchHelper = (src.match(/\bfetch\(`\$\{this\.base\}\$\{path\}`/g) || []).length;
-  const unread = reqSites - reqRead - reqForwarded + (fetchSites - fetchRead - fetchHelper);
+  // The SDK transport's one fetch sends whatever url sendJson was given; its callers are the read sites.
+  const fetchHelper =
+    (src.match(/\bfetch\(`\$\{this\.base\}\$\{path\}`/g) || []).length + (src.match(/\bfetch\(args\.url,/g) || []).length;
+  // sendJson's own definition is not a call site.
+  const sendSites = (src.match(/\bsendJson\(/g) || []).length - (src.match(/\bfunction sendJson\(/g) || []).length;
+  const unread = reqSites - reqRead - reqForwarded + (fetchSites - fetchRead - fetchHelper) + (sendSites - sendRead);
   return { calls, unread };
 }
 
 // ---- compare ----
-const specOps = readSpec(join(root, SPEC));
+const specOps = readSpec(SPEC.startsWith("/") ? SPEC : join(root, SPEC));
 if (specOps.length < 100) {
   console.error(`FAIL: read only ${specOps.length} operations from ${SPEC}; the spec reader is broken or the file is truncated.`);
   process.exit(2);
