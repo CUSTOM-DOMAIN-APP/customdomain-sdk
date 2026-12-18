@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Contract check: every HTTP call the SDK and the widget make must exist in the
+// Contract check: every HTTP call the SDK makes must exist in the
 // published OpenAPI spec (spec/openapi-v1.yaml, a pinned copy; see spec/README.md).
 //
-// It reads packages/sdk/src and packages/widget/src, lists each method and path
+// It reads packages/sdk/src, lists each method and path
 // the code calls, and fails when one is not an operation in the spec. No network
 // and no dependencies: the spec is block-style YAML, so paths and methods are
 // read by indentation.
@@ -16,7 +16,8 @@ import { join, relative, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const SOURCE_DIRS = ["packages/sdk/src", "packages/widget/src"];
+// The widget's own calls are checked in the product repository, where its source lives.
+const SOURCE_DIRS = ["packages/sdk/src"];
 // The pinned copy by default; `--spec <file.json>` checks against another copy, such as the
 // live https://api.customdomain.ai/v1/openapi.json saved to a file.
 const specArg = process.argv.indexOf("--spec");
@@ -26,9 +27,7 @@ const METHODS = ["get", "put", "post", "delete", "patch", "options", "head"];
 // Calls the code makes that the public spec deliberately does not list. Each
 // needs a reason. An entry the spec starts listing, or the code stops calling,
 // fails the check so this list cannot rot.
-const NOT_IN_PUBLIC_SPEC = {
-  "POST /telemetry:connect": "PII-free funnel beacon sent by the widget; an internal route, not part of the public contract",
-};
+const NOT_IN_PUBLIC_SPEC = {};
 
 // ---- the spec: "METHOD /path" for every operation under `paths:` ----
 function readSpec(file) {
@@ -157,7 +156,8 @@ for (const dir of SOURCE_DIRS) {
     }
   }
 }
-if (calls.length < 8) problems.push(`found only ${calls.length} SDK calls; the call reader is broken`);
+// The SDK makes two calls today (checkDomain and checkRecords); fewer means the reader went blind.
+if (calls.length < 2) problems.push(`found only ${calls.length} SDK calls; the call reader is broken`);
 
 const used = new Set();
 for (const c of calls) {

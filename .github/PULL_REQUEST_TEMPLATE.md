@@ -45,7 +45,7 @@
       `packages/sdk/src/transport.ts` (sent as `X-CustomDomain-SDK`); a test fails until it matches.
 - [ ] **CHANGELOG.md updated** with a `## [X.Y.Z] (YYYY-MM-DD)` section. `release.yml` publishes
       that section as the GitHub release notes (preview: `scripts/release-notes.sh X.Y.Z`).
-- [ ] CI green: `pnpm -r build`, `pnpm -r typecheck`, `pnpm -r test`, the Chromium widget sim.
+- [ ] CI green: `pnpm -r build`, `pnpm -r typecheck`, `pnpm -r test`, `node scripts/check-spec-contract.mjs`.
 
 ### Tag: this is the step that publishes
 

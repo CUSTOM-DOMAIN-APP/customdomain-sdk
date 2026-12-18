@@ -64,8 +64,8 @@ window.addEventListener("customdomain:success", (e) => {
 sends the domain and a reason, `getToken` is called with `{ domain, reason }`: `reason` is `"expired"`
 for a token that ran out and `"bind"` when the token in use is not bound to `domain`. Mint the new
 token for that domain and for your own user (`domain` and `end_user_ref` on `POST /v1/tokens`), and
-the secure sign-in is accepted for it. The hosted widget does not send them yet: until it does,
-`getToken` is called with `{ reason: "expired" }`. A `getToken` with no parameter keeps working. See
+the secure sign-in is accepted for it. A widget build that sends neither calls
+`getToken` with `{ reason: "expired" }`. A `getToken` with no parameter keeps working. See
 [Tokens for the domain the user typed](packages/sdk/README.md#tokens-for-the-domain-the-user-typed).
 
 ## Framework guides
@@ -228,6 +228,45 @@ store.subscribe(() => console.log(store.getSnapshot().phase));
 - **Tests:** `simulateSetup(config, outcome, { domain })` from `customdomain-js/testing` plays a success, error,
   fallback or cancel into your callbacks with no iframe and no network.
 
+### Verify webhooks on your server (Node)
+
+Deliveries are signed. `customdomain-js/webhooks` is a Node only entry point (it imports `node:crypto`, and the
+browser bundle never does) that checks one delivery and refuses a stale or altered one.
+
+```ts
+import express from "express";
+import { verifyWebhook, WebhookVerificationError } from "customdomain-js/webhooks";
+
+app.post("/hooks/customdomain", express.raw({ type: "application/json" }), (req, res) => {
+  try {
+    const { eventId } = verifyWebhook({
+      secret: process.env.CUSTOMDOMAIN_WEBHOOK_SECRET!, // the whsec_ value from createWebhook
+      headers: req.headers,
+      body: req.body, // the raw bytes, not a parsed object
+    });
+    // Delivery is at least once with no ordering guarantee: skip an eventId you have already handled.
+    res.sendStatus(204);
+  } catch (err) {
+    if (err instanceof WebhookVerificationError) return res.sendStatus(400); // err.code says why
+    throw err;
+  }
+});
+```
+
+- **What is signed:** `<timestamp>.<raw body>`, with HMAC-SHA256 under the endpoint secret. The header value is
+  `sha256=<hex>`. The compare is constant time (`timingSafeEqual`).
+- **Time window:** a delivery whose timestamp is more than 300 seconds from now, early or late, is refused, even
+  with a correct signature. Change it with `toleranceSeconds`; the default matches the server.
+- **Both header sets:** every delivery carries the same signature and timestamp as `CustomDomain-Signature` and
+  `CustomDomain-Timestamp`, as `X-JE-Signature` and `X-JE-Timestamp`, and as `JustEasy-Signature-V3` and
+  `JustEasy-Timestamp`. The helper reads the first complete pair, in that order, so old and new receivers both work.
+  `CustomDomain-Event-Id` (or `X-JE-Event-Id`) is returned as `eventId`.
+- **Secret rotation:** while a rotation's overlap window is open the signature header holds two values joined by a
+  comma, the new secret first. Pass `secret: [newSecret, previousSecret]` and either one verifies;
+  `secretIndex` says which matched. Pass just the new secret once the window ends.
+- **Errors:** `WebhookVerificationError.code` is `missing_secret`, `missing_signature`, `malformed_timestamp`,
+  `timestamp_outside_tolerance`, `malformed_signature` or `signature_mismatch`.
+
 ### Plain script tag
 
 No build step: the hosted bundle attaches `window.customdomain`.
@@ -263,7 +302,7 @@ No build step: the hosted bundle attaches `window.customdomain`.
 .
 ├── packages/sdk/         # customdomain-js: window.customdomain, framework agnostic
 ├── packages/react/       # @customdomain/react: hooks and components over the SDK
-├── packages/widget/      # the widget UI used by CI's browser simulation (private, never published)
+├── packages/widget/      # a pointer: the widget is built in the product repository; its protocol is pinned in packages/sdk/protocol/
 ├── scripts/              # verify-release.sh (npm serves what this repo says) · release-notes.sh
 ├── llms.txt              # machine-readable index of this repo, for agents
 └── .github/workflows/    # ci · release (tag driven, npm provenance) · sdk-drift (weekly)

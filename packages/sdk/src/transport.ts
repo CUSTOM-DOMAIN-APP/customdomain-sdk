@@ -13,7 +13,7 @@ export const API_VERSION = "2026-11-22";
 /** Header that names the API date. */
 export const API_VERSION_HEADER = "CustomDomain-Version";
 /** This release's version. A test keeps it equal to package.json, so a release bump must change it too. */
-export const SDK_VERSION = "0.6.1";
+export const SDK_VERSION = "0.7.0";
 /** Header that names the SDK and its version, so the API can count old installs (a browser keeps the User-Agent). */
 export const SDK_HEADER = "X-CustomDomain-SDK";
 /** What the SDK sends in `SDK_HEADER`. */

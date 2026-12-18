@@ -40,19 +40,37 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ## [Unreleased]
 
-Minor release when cut (0.7.0): new options and a new error class on the existing calls, no removed or renamed API. Behaviour changes callers should read first: the default 30 second timeout and two retries, exact record matching in `checkRecords`, and the secret key refusal in a browser.
+## [0.7.0]
+
+Minor release: new options, new callbacks, a new Node entry point for webhooks and a new error class on the existing calls, no removed or renamed API. The date is added when the `v0.7.0` tag is pushed. Behaviour changes callers should read first: the default 30 second timeout and two retries, exact record matching in `checkRecords`, and the secret key refusal in a browser.
 
 ### Added
 
+- **`customdomain-js/webhooks`** (Node only): `verifyWebhook({ secret, headers, body })` checks a webhook delivery's
+  signature with `timingSafeEqual` and refuses a stale (more than 300 seconds, in either direction), altered or
+  wrongly signed one with a `WebhookVerificationError`. It reads the `CustomDomain-*`, `X-JE-*` or
+  `JustEasy-*` header set, and takes `secret: [current, previous]` to accept the two signatures a delivery carries
+  during a secret rotation. The entry point is the only file that imports `node:crypto`; the browser and script
+  tag bundles do not.
 - **`customdomain-js`**: `checkDomain` and `checkRecords` take `timeoutMs`, `signal` (an `AbortSignal`), `retries`
   and `idempotencyKey`. `new CustomDomain({ timeoutMs, retries, apiVersion })` sets the defaults.
 - **`customdomain-js`**: `CustomDomainError.requestId`, the `X-Request-Id` of the response the error came from.
 - **`customdomain-js`**: a timeout throws a `CustomDomainError` with code `request_timeout`.
 - **`customdomain-js`**: the types `RequestOptions` and `ClientOptions` (also re-exported by `@customdomain/react`).
 - **`customdomain-js`**: `ChallengeRequiredError`, exported. An HTTP 428 `challenge_required` answer from the API is now raised as this class (a subclass of `CustomDomainError`, `status` 428) with `challenge: { value, bits, expiresAt }` from the response body, so a caller can solve the proof of work and retry with `X-CustomDomain-Challenge`. It used to be a generic `CustomDomainError`.
+- **`customdomain-js`**: the SDK now carries every message in the widget's protocol list (`protocol/protocol.json`,
+  refreshed to the widget's current file). New callbacks and window events `onOpenUrl` (`customdomain:open-url`),
+  `onPane`, `onReview` and `onResume`, with `OpenUrlDetail`, `PaneDetail`, `ReviewDetail` and `ResumeDetail` types.
+  After init the SDK sends `customdomain:capabilities` (`openUrl` is true only when you set `onOpenUrl`, `fetchToken`
+  only with `getToken`), and init carries the protocol number. New methods `appReturn(resume)` and `back()` send
+  `customdomain:app-return` and `customdomain:back` to the open widget. `@customdomain/react` re-exports the new types
+  and passes the callbacks through. Held back on purpose: `open({ requestUri })` (integrator OAuth).
 
 ### Changed
 
+- **`customdomain-js`**: `RemovedResult` carries `removedCount`, `restoredCount` and `leftInPlaceCount`, which is what the
+  widget sends today. The `removed`, `restored` and `leftInPlace` record lists are now optional and deprecated
+  (the widget no longer sends them).
 - **`customdomain-js`**: every call to the API now sends `CustomDomain-Version` with the date this release was built
   against. `new CustomDomain({ apiVersion: null })` sends none.
 - **`customdomain-js`**: every call also sends `X-CustomDomain-SDK: customdomain-js/<version>`, so the API can tell
@@ -67,12 +85,20 @@ Minor release when cut (0.7.0): new options and a new error class on the existin
 
 ### Repository
 
-- CI checks every API call the SDK and the widget make against the API spec (`node scripts/check-spec-contract.mjs`, or `--spec <file.json>` for the live `/v1/openapi.json`).
+- CI checks every API call the SDK makes against the API spec (`node scripts/check-spec-contract.mjs`, or `--spec <file.json>` for the live `/v1/openapi.json`).
+- The old copy of the widget source under `packages/widget` is removed. It was private, never published, and months behind the hosted widget, which is built in the product repository. `packages/widget/README.md` points there, and the widget's message list stays pinned at `packages/sdk/protocol/protocol.json`.
+- `protocol/protocol.json` is the widget's current list at protocol version 2 (the version handshake on `ready` and `init`), and `init` sends `protocol: 2`. A widget that speaks 1 reads it as 1, so nothing changes for a page on the hosted widget today.
 
 ### Fixed
 
 - **`customdomain-js`**: `open()` and `loadSharedFlow()` now also check that a message came from the widget frame itself,
   not only from the widget origin. A message from any other window is ignored.
+- **`customdomain-js`**: after a same tab sign in the person lands back on your page with `?resume=<token>` in the
+  address, and the widget in its frame could not see it, so setup started over. `open()` now reads a well formed
+  token from the page address, hands it to the widget (`customdomain:app-return`) once the widget has taken its init
+  and shown its first step, and removes only `resume` from the address (the rest of the query and the fragment stay).
+  The token goes once per page load. Nothing changes for a page with no `?resume=`. The widget redeems it only for
+  an application with return links on.
 
 ## [0.6.1] (2026-12-15)
 
@@ -601,6 +627,7 @@ Breaking for TypeScript consumers who referenced them (both were type level only
 already at version 0.1.0. Version 0.1.0 was never published to npm, and there is no usable history
 before that point, so no 0.1.0 entry is reconstructed here.
 
+[0.7.0]: https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/compare/v0.6.1...v0.7.0
 [0.5.5]: https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/compare/v0.5.2...v0.5.3
