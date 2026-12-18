@@ -40,7 +40,9 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ## [Unreleased]
 
-Minor release when cut (0.7.0): new options and a new error class on the existing calls, no removed or renamed API. Behaviour changes callers should read first: the default 30 second timeout and two retries, exact record matching in `checkRecords`, and the secret key refusal in a browser.
+## [0.7.0]
+
+Minor release: new options, new callbacks, a new Node entry point for webhooks and a new error class on the existing calls, no removed or renamed API. The date is added when the `v0.7.0` tag is pushed. Behaviour changes callers should read first: the default 30 second timeout and two retries, exact record matching in `checkRecords`, and the secret key refusal in a browser.
 
 ### Added
 
@@ -83,7 +85,9 @@ Minor release when cut (0.7.0): new options and a new error class on the existin
 
 ### Repository
 
-- CI checks every API call the SDK and the widget make against the API spec (`node scripts/check-spec-contract.mjs`, or `--spec <file.json>` for the live `/v1/openapi.json`).
+- CI checks every API call the SDK makes against the API spec (`node scripts/check-spec-contract.mjs`, or `--spec <file.json>` for the live `/v1/openapi.json`).
+- The old copy of the widget source under `packages/widget` is removed. It was private, never published, and months behind the hosted widget, which is built in the product repository. `packages/widget/README.md` points there, and the widget's message list stays pinned at `packages/sdk/protocol/protocol.json`.
+- `protocol/protocol.json` is the widget's current list at protocol version 2 (the version handshake on `ready` and `init`), and `init` sends `protocol: 2`. A widget that speaks 1 reads it as 1, so nothing changes for a page on the hosted widget today.
 
 ### Fixed
 
@@ -623,6 +627,7 @@ Breaking for TypeScript consumers who referenced them (both were type level only
 already at version 0.1.0. Version 0.1.0 was never published to npm, and there is no usable history
 before that point, so no 0.1.0 entry is reconstructed here.
 
+[0.7.0]: https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/compare/v0.6.1...v0.7.0
 [0.5.5]: https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/compare/v0.5.2...v0.5.3

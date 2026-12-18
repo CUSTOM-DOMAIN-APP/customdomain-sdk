@@ -1,6 +1,6 @@
 {
   "$comment": "The widget's postMessage protocol (PP-W12.8, TARGET-ARCHITECTURE §3.1). Every message the widget frame sends to the embedding page (events), every message it accepts from it or from its own windows (inbound), and the error codes, statuses and setup types events carry. Messages are {type, payload}. test/protocol.test.ts fails when the widget posts or accepts a type not listed here, or an event's payload has a key its entry lacks. The SDK repository tests against a pinned copy. Treat every list as open: a newer widget may add a type, a key or a code.",
-  "version": 1,
+  "version": 2,
   "envelope": { "type": "string, one of the names below", "payload": "object, the entry's payload" },
   "events": {
     "customdomain:open-url": { "when": "flow next: app or sheet presentation with a host that opened the capability, or any provider window or link when the native bridge is on (flag widget_native_bridge); the host opens the link in the system browser", "payload": { "url": "string", "kind": "string? (native bridge: signin, domain-connect, nameservers, docs or other)", "presentation": "string (card, sheet or app)", "provider": "string", "appReturn": "string? (native bridge, flag app_return_links: the app link the sign in returns to)" } },
@@ -70,7 +70,7 @@
       }
     },
     "customdomain:doc-click": { "when": "the person opened the integrator's setup documentation", "payload": { "provider": "string?", "domain": "string?" } },
-    "customdomain:token-expired": { "when": "the token expired and the host gave no fresh one", "payload": {} }
+    "customdomain:token-expired": { "when": "the widget needs a token from the host: it expired (reason expired) or is not bound to the typed domain (reason bind)", "payload": { "reason": "string (expired or bind)", "domain": "string? (the domain the person typed, for the host to bind the token to)" } }
   },
   "inbound": {
     "customdomain:init": {
@@ -88,7 +88,7 @@
     "customdomain:preview": { "from": "the console's preview only (same origin)", "payload": { "config": "object?", "stage": "string?", "phase": "number?" } }
   },
   "nativeBridge": {
-    "$comment": "Contract for native host SDKs (docs/product/NATIVE-APPS-2026-11.md). All additive; the version stays 1. Off unless the server flags widget_native_bridge (bridge) and app_return_links (return links) are on for the application; the SDK copies them into the init config as config.flags.widgetNativeBridge and config.flags.appReturnLinks.",
+    "$comment": "Contract for native host SDKs (docs/product/NATIVE-APPS-2026-11.md). All additive. Version 2 is the list that carries the version handshake (ready.protocol and minProtocol, init.protocol) with capabilities, app-return, back, open-url, pane, review and resume; the widget still accepts a protocol 1 host. Off unless the server flags widget_native_bridge (bridge) and app_return_links (return links) are on for the application; the SDK copies them into the init config as config.flags.widgetNativeBridge and config.flags.appReturnLinks.",
     "page": { "path": "/widget/app", "query": { "app": "the application id", "resume": "the resume token, when a host reloads the page instead of posting customdomain:app-return" } },
     "flags": { "widget_native_bridge": "config.flags.widgetNativeBridge", "app_return_links": "config.flags.appReturnLinks" },
     "openUrlKinds": ["signin", "domain-connect", "nameservers", "docs", "other"],

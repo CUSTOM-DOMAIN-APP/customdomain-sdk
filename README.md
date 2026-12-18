@@ -64,8 +64,8 @@ window.addEventListener("customdomain:success", (e) => {
 sends the domain and a reason, `getToken` is called with `{ domain, reason }`: `reason` is `"expired"`
 for a token that ran out and `"bind"` when the token in use is not bound to `domain`. Mint the new
 token for that domain and for your own user (`domain` and `end_user_ref` on `POST /v1/tokens`), and
-the secure sign-in is accepted for it. The hosted widget does not send them yet: until it does,
-`getToken` is called with `{ reason: "expired" }`. A `getToken` with no parameter keeps working. See
+the secure sign-in is accepted for it. A widget build that sends neither calls
+`getToken` with `{ reason: "expired" }`. A `getToken` with no parameter keeps working. See
 [Tokens for the domain the user typed](packages/sdk/README.md#tokens-for-the-domain-the-user-typed).
 
 ## Framework guides
@@ -302,7 +302,7 @@ No build step: the hosted bundle attaches `window.customdomain`.
 .
 ├── packages/sdk/         # customdomain-js: window.customdomain, framework agnostic
 ├── packages/react/       # @customdomain/react: hooks and components over the SDK
-├── packages/widget/      # the widget UI used by CI's browser simulation (private, never published)
+├── packages/widget/      # a pointer: the widget is built in the product repository; its protocol is pinned in packages/sdk/protocol/
 ├── scripts/              # verify-release.sh (npm serves what this repo says) · release-notes.sh
 ├── llms.txt              # machine-readable index of this repo, for agents
 └── .github/workflows/    # ci · release (tag driven, npm provenance) · sdk-drift (weekly)

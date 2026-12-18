@@ -114,6 +114,54 @@ test("during a rotation a header with two signatures passes under either secret"
   refuses("signature_mismatch", () => check({ secret: [SECRET, OLD_SECRET], headers: headersFor("customdomain", both), body: BODY + "x" }));
 });
 
+// The same cases as services/webhook VerifyAny in the product (sign_rotation_test.go), so this helper and the server
+// agree on what a rotation header is: several sha256=<hex> values joined by a comma, the new secret first.
+const joined = (secrets, ts = NOW, body = BODY) => secrets.map((s) => sign(s, ts, body)).join(",");
+
+test("rotation, as the server's VerifyAny: a joined header passes for old only, new only and both", () => {
+  const headers = headersFor("customdomain", joined([SECRET, OLD_SECRET]));
+  const at = NOW_MS + 10_000;
+  for (const [name, secret, index] of [
+    ["old only", [OLD_SECRET], 0],
+    ["new only", [SECRET], 0],
+    ["both", [SECRET, OLD_SECRET], 0],
+    ["both, old listed first", [OLD_SECRET, SECRET], 0],
+    ["single string, old", OLD_SECRET, 0],
+  ]) {
+    assert.equal(verifyWebhook({ secret, headers, body: BODY, now: at }).secretIndex, index, name);
+  }
+  refuses("signature_mismatch", () => verifyWebhook({ secret: [OTHER_SECRET], headers, body: BODY, now: at }));
+  refuses("missing_secret", () => verifyWebhook({ secret: [], headers, body: BODY, now: at }));
+  refuses("missing_secret", () => verifyWebhook({ secret: ["", ""], headers, body: BODY, now: at }));
+  refuses("signature_mismatch", () => verifyWebhook({ secret: [SECRET, OLD_SECRET], headers, body: "x", now: at }));
+  refuses("timestamp_outside_tolerance", () => verifyWebhook({ secret: [SECRET], headers, body: BODY, now: NOW_MS + 3_600_000 }));
+});
+
+test("rotation: a blank slot is skipped and secretIndex is the position in the list the caller passed", () => {
+  const onlyNew = headersFor("customdomain", sign(SECRET, NOW, BODY));
+  assert.equal(check({ secret: ["", SECRET], headers: onlyNew }).secretIndex, 1);
+  const onlyOld = headersFor("customdomain", sign(OLD_SECRET, NOW, BODY));
+  assert.equal(check({ secret: [SECRET, "", OLD_SECRET], headers: onlyOld }).secretIndex, 2);
+  // Three signatures (a second rotation inside the window) still verify under any one secret.
+  const three = headersFor("customdomain", joined([OTHER_SECRET, SECRET, OLD_SECRET]));
+  assert.equal(check({ secret: [OLD_SECRET], headers: three }).secretIndex, 0);
+});
+
+test("rotation, as the server's VerifyAny: one malformed part fails the whole header, even next to a good one", () => {
+  const good = sign(SECRET, NOW, BODY);
+  for (const [name, hdr] of [
+    ["bad part", good + ",md5=abc"],
+    ["empty part", good + ","],
+    ["not hex", "sha256=zzzz"],
+    ["no prefix", good.slice("sha256=".length)],
+    ["empty between", good + ",," + good],
+  ]) {
+    refuses("malformed_signature", () => check({ headers: headersFor("customdomain", hdr) }));
+    assert.ok(name);
+  }
+  refuses("missing_signature", () => check({ headers: { "CustomDomain-Signature": "  ", "CustomDomain-Timestamp": String(NOW) } }));
+});
+
 test("missing and malformed input is refused with a code, never accepted", () => {
   refuses("missing_secret", () => check({ secret: "" }));
   refuses("missing_secret", () => check({ secret: [] }));

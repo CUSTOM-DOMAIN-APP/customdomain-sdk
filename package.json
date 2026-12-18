@@ -1,14 +1,13 @@
 {
   "name": "customdomain-clients",
   "private": true,
-  "description": "Official JavaScript and TypeScript client packages for CustomDomain\u2122 (customdomain.ai): the SDK, the React bindings, and the widget used by CI.",
+  "description": "Official JavaScript and TypeScript client packages for CustomDomain\u2122 (customdomain.ai): the SDK and the React bindings.",
   "packageManager": "pnpm@10.14.0",
   "scripts": {
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "check:spec": "node scripts/check-spec-contract.mjs",
-    "sim": "pnpm --filter @customdomain/widget sim"
+    "check:spec": "node scripts/check-spec-contract.mjs"
   },
   "license": "Apache-2.0",
   "repository": {

@@ -130,9 +130,11 @@ function readHeader(headers: WebhookHeaders, lowerName: string): string | undefi
  * ```
  */
 export function verifyWebhook(options: VerifyWebhookOptions): VerifiedWebhook {
-  const secrets = (typeof options.secret === "string" ? [options.secret] : [...options.secret]).filter(
-    (s): s is string => typeof s === "string" && s !== "",
-  );
+  // Blank entries are skipped (a rotation slot not filled yet), but each secret keeps its position in the caller's
+  // list, so secretIndex names the entry the caller passed.
+  const secrets = (typeof options.secret === "string" ? [options.secret] : [...options.secret])
+    .map((secret, index) => ({ secret, index }))
+    .filter((s): s is { secret: string; index: number } => typeof s.secret === "string" && s.secret !== "");
   if (secrets.length === 0) {
     throw new WebhookVerificationError("missing_secret", "webhook: no signing secret was given");
   }
@@ -194,7 +196,7 @@ export function verifyWebhook(options: VerifyWebhookOptions): VerifiedWebhook {
 
   // Every pair is compared, with no early exit on a match, so the time taken does not say which secret matched.
   let matched = -1;
-  secrets.forEach((secret, index) => {
+  secrets.forEach(({ secret, index }) => {
     const expected = createHmac("sha256", secret).update(payload).digest();
     for (const got of presented) {
       if (got.length === expected.length && timingSafeEqual(got, expected) && matched < 0) matched = index;

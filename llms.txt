@@ -24,11 +24,17 @@ verification and ACME certificate issuance happen server side.
   email field), and the window
   events `customdomain:success`, `customdomain:close`, `customdomain:step`, `customdomain:error`,
   `customdomain:fallback`, `customdomain:purchase`, `customdomain:shared`,
-  `customdomain:request-close`, `customdomain:doc-click`. Includes a `window.entri` compatibility
+  `customdomain:request-close`, `customdomain:doc-click`, `customdomain:open-url`, `customdomain:pane`,
+  `customdomain:review`, `customdomain:resume` and `customdomain:removed` (every message in the pinned
+  `protocol/protocol.json`, protocol version 2), plus `appReturn(resume)` and `back()`. Includes a `window.entri` compatibility
   shim for drop-in migration.
 - [@customdomain/react README](packages/react/README.md): the `useCustomdomain()` hook and
   `<CustomdomainConnect>` component, the callback-prop-to-window-event mapping, and selling
   domains with `purchaseDomain()` and `onPurchase`.
+- [Verifying webhooks](packages/sdk/README.md#verifying-webhooks-node): `verifyWebhook({ secret, headers, body })`
+  from the Node only entry point `customdomain-js/webhooks` checks `CustomDomain-Signature` over
+  `<timestamp>.<raw body>` in constant time, refuses a delivery outside 300 seconds, and takes
+  `secret: [new, old]` during a secret rotation.
 - [CHANGELOG](CHANGELOG.md): every published version, what changed, and the commit it was built from.
 - [CustomDomain™ documentation](https://docs.customdomain.ai/docs): the server side API (minting
   widget tokens with `POST /v1/tokens`, webhooks, per-provider DNS behavior) and the full
