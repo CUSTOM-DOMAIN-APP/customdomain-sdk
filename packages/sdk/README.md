@@ -308,6 +308,8 @@ an error, and `onError` receives one when the widget reports an error. The class
   which is also safe to retry.
 - Not safe to retry as is: any other 4xx. The same request gets the same answer until something
   changes: the token (expired, or minted for another application), the domain, or the records.
+- A `428` answer (the application turned on `challenge_mode`) is a `ChallengeRequiredError`, a subclass of `CustomDomainError` with `challenge: { value, bits, expiresAt }`. Find a counter for which the SHA-256 of `<value>:<counter>` starts with at least `bits` zero bits and retry with the header `X-CustomDomain-Challenge: <value>:<counter>`. Each challenge works once.
+- In a browser the SDK refuses a secret key (`cd_live_`, `cd_test_`, `sk_`) in place of a widget token: it throws a `CustomDomainError` with code `secret_key_in_browser` before any request is made.
 - A successful `checkDomain` with `detectionError: "resolver"` is transient too: the DNS lookup
   failed, so check again before telling the user anything.
 
