@@ -40,6 +40,42 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ## [Unreleased]
 
+Minor release when cut: new options on the existing calls, no removed or renamed API.
+
+### Added
+
+- **`customdomain-js`**: `checkDomain` and `checkRecords` take `timeoutMs`, `signal` (an `AbortSignal`), `retries`
+  and `idempotencyKey`. `new CustomDomain({ timeoutMs, retries, apiVersion })` sets the defaults.
+- **`customdomain-js`**: `CustomDomainError.requestId`, the `X-Request-Id` of the response the error came from.
+- **`customdomain-js`**: a timeout throws a `CustomDomainError` with code `request_timeout`.
+- **`customdomain-js`**: the types `RequestOptions` and `ClientOptions` (also re-exported by `@customdomain/react`).
+
+### Changed
+
+- **`customdomain-js`**: every call to the API now sends `CustomDomain-Version` with the date this release was built
+  against. `new CustomDomain({ apiVersion: null })` sends none.
+- **`customdomain-js`**: every call also sends `X-CustomDomain-SDK: customdomain-js/<version>`, so the API can tell
+  which SDK versions are still in use. `new CustomDomain({ sdkHeader: false })` sends none (for a self hosted server
+  older than the one that allows the header in a browser).
+- **`customdomain-js`**: a network failure, a timeout, a 429 or a 5xx is now retried up to twice with backoff and
+  jitter before the error is thrown, honouring `Retry-After` (waits over 30 seconds are not slept). A call that changes
+  something is retried only with an `Idempotency-Key`; the same key is sent on each retry.
+- **`customdomain-js`**: each attempt now times out after 30 seconds (`timeoutMs: 0` turns it off).
+
+### Added
+
+- `customdomain-js`: `ChallengeRequiredError`, exported. An HTTP 428 `challenge_required` answer from the API is now raised as this class (a subclass of `CustomDomainError`, `status` 428) with `challenge: { value, bits, expiresAt }` from the response body, so a caller can solve the proof of work and retry with `X-CustomDomain-Challenge`. It used to be a generic `CustomDomainError`.
+
+### Changed
+
+- `customdomain-js`: `checkRecords` compares exact normalized values. An observed record whose value merely contained the expected one used to count as a match; it no longer does. Host names compare lower case with the trailing dot removed, and TXT values ignore surrounding quotes, quoted chunk boundaries and runs of whitespace (TXT keeps its case).
+- `customdomain-js`: in a browser, `checkDomain`, `checkRecords`, `open` (and so `purchaseDomain` and `removeDomain`), `loadSharedFlow` and a `getToken` answer now refuse a secret key (`cd_live_`, `cd_test_`, or the older `sk_` prefixes) with a `CustomDomainError` of code `secret_key_in_browser`, before any network call or frame. Mint a widget token on your server instead. Server side use is unchanged.
+
+### Fixed
+
+- `customdomain-js`: `open()` and `loadSharedFlow()` now also check that a message came from the widget frame itself,
+  not only from the widget origin. A message from any other window is ignored.
+
 ## [0.6.1] (2026-12-15)
 
 Documentation only. No code change in either package.

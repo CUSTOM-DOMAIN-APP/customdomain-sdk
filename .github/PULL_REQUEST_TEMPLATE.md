@@ -41,7 +41,8 @@
 - [ ] **Both manifests bumped:** `packages/sdk/package.json` **and**
       `packages/react/package.json`. `@customdomain/react` depends on
       `customdomain-js: workspace:*`; `pnpm publish` rewrites that to the concrete
-      version, so a half-bump ships a mismatched pair.
+      version, so a half-bump ships a mismatched pair. Also set `SDK_VERSION` in
+      `packages/sdk/src/transport.ts` (sent as `X-CustomDomain-SDK`); a test fails until it matches.
 - [ ] **CHANGELOG.md updated** with a `## [X.Y.Z] (YYYY-MM-DD)` section. `release.yml` publishes
       that section as the GitHub release notes (preview: `scripts/release-notes.sh X.Y.Z`).
 - [ ] CI green: `pnpm -r build`, `pnpm -r typecheck`, `pnpm -r test`, the Chromium widget sim.
