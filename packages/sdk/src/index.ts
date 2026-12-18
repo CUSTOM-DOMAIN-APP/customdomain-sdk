@@ -644,7 +644,7 @@ function assertNoSecretKeyInBrowser(token: unknown): void {
   if (typeof token === "string" && SECRET_KEY_PREFIX.test(token.trim())) {
     throw new CustomDomainError(
       "secret_key_in_browser",
-      "A secret API key was passed to the CustomDomain SDK in a browser. Mint a short-lived widget token on your server with POST /v1/tokens and pass that instead."
+      "A secret API key was passed to the CustomDomain™ SDK in a browser. Mint a short-lived widget token on your server with POST /v1/tokens and pass that instead."
     );
   }
 }
