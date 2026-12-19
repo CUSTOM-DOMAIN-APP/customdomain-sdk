@@ -14975,7 +14975,7 @@ components:
               type: string
               description: >-
                 The name a key made now would get at the provider ("CustomDomain
-                Weldon 2026-10-21 1528"): the application's name, cut to the
+                Sam 2026-10-21 1528"): the application's name, cut to the
                 provider's key page's length and punctuation, then the day and
                 minute (UTC) of this check. The sign-in types it from its own
                 start and adds a four character code of its own at the end
