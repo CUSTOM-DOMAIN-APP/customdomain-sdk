@@ -14979,7 +14979,7 @@ components:
                 provider's key page's length and punctuation, then the day and
                 minute (UTC) of this check. The sign-in types it from its own
                 start and adds a four character code of its own at the end
-                ("CustomDomain Weldon 2026-10-21 1528 3f9a"), so two sign-ins never
+                ("CustomDomain Sam 2026-10-21 1528 3f9a"), so two sign-ins never
                 make keys of one name; a person finds the key on the provider's
                 page by the name it starts with. A
                 sign in **makes or reuses** a key (it may find one of its own in
