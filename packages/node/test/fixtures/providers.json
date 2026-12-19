@@ -1,0 +1,1081 @@
+{
+  "recorded": "2026-12-18 from GET https://api.customdomain.ai/v1/providers (CustomDomain-Version 2026-11-28)",
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-request-id": "req_fb169fa1a922fd41257c29e561a5b6d1"
+  },
+  "body": {
+    "count": 84,
+    "providers": [
+      {
+        "id": "alidns",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "hichina.com",
+          "alidns.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "allinkl",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "kasserver.com",
+          "kas-dns-service.de"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "arsys",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "servidoresdns.net"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "azion",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "aziondns.net",
+          "aziondns.com",
+          "aziondns.org"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "azuredns",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "azure-dns.com",
+          "azure-dns.net",
+          "azure-dns.org"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "binarylane",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "ns1.binarylane.com.au",
+          "ns2.binarylane.com.au",
+          "ns3.binarylane.com.au"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "bluehost",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": false,
+        "account_ways": []
+      },
+      {
+        "id": "bunny",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "bunny.net"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "cloudflare",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "ns.cloudflare.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "cloudns",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "cloudns.net"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "combell",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "combell.net",
+          "combell.eu",
+          "european-server.com",
+          "european-server.eu"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "constellix",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "constellix.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "cpanel",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "desec",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "desec.io",
+          "dedyn.io"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "digitalocean",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "ns1.digitalocean.com",
+          "ns2.digitalocean.com",
+          "ns3.digitalocean.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "directadmin",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "dnsimple",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "dnsimple-edge.com",
+          "dnsimple-edge.net",
+          "dnsimple-edge.io",
+          "dnsimple-edge.org",
+          "dnsimple.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "dnsmadeeasy",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "dnsmadeeasy.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "dnspod",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "dnspod.net",
+          "dnsv2.com",
+          "dnsv3.com",
+          "dnsv4.com",
+          "dnsv5.com",
+          "dnspod.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "domain101",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "101domain.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "domeneshop",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "ns1.hyp.net",
+          "ns2.hyp.net",
+          "ns3.hyp.net"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "dreamhost",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "dreamhost.com"
+        ],
+        "account_ways": [
+          "secure_sign_in",
+          "api_key"
+        ]
+      },
+      {
+        "id": "dynadot",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "dynadot.com",
+          "dyna-ns.net"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "easydns",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "easydns.com",
+          "easydns.net",
+          "easydns.org"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "epik",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "epik.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "exoscale",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "gandi",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "gandi.net"
+        ],
+        "account_ways": [
+          "secure_sign_in",
+          "api_key"
+        ]
+      },
+      {
+        "id": "gcore",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "gcorelabs.net",
+          "gcdn.services"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "gcpdns",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "googledomains.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "glesys",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "namesystem.se",
+          "glesys.com",
+          "glesys.net"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "godaddy",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "domaincontrol.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "hetzner",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "hetzner.com",
+          "hetzner.de",
+          "your-server.de",
+          "first-ns.de",
+          "second-ns.com",
+          "second-ns.de"
+        ],
+        "account_ways": [
+          "secure_sign_in",
+          "api_key"
+        ]
+      },
+      {
+        "id": "hostingde",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "ns1.hosting.de",
+          "ns2.hosting.de",
+          "ns3.hosting.de"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "hostinger",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "hostinger.com",
+          "dns-parking.com"
+        ],
+        "account_ways": [
+          "secure_sign_in",
+          "api_key"
+        ]
+      },
+      {
+        "id": "huaweicloud",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "huaweicloud-dns.com",
+          "huaweicloud-dns.cn",
+          "huaweicloud-dns.net",
+          "huaweicloud-dns.org",
+          "huaweicloud-dns.eu"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "infomaniak",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "infomaniak.ch",
+          "infomaniak.com"
+        ],
+        "account_ways": [
+          "secure_sign_in",
+          "api_key"
+        ]
+      },
+      {
+        "id": "internetbs",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "topdns.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "inwx",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "inwx.de",
+          "inwx.com",
+          "inwx.eu",
+          "inwx.net",
+          "inwx.ch",
+          "inwx.es",
+          "ns.domrobot.com",
+          "ns.domrobot.net",
+          "ns.domrobot.org",
+          "ns.domrobot.info",
+          "ns.domrobot.biz",
+          "a.xnameserver.de",
+          "b.xnameserver.de",
+          "c.xnameserver.de",
+          "d.xnameserver.org",
+          "e.xnameserver.biz"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "ionos",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "ui-dns.com",
+          "ui-dns.de",
+          "ui-dns.org",
+          "ui-dns.biz"
+        ],
+        "account_ways": [
+          "secure_sign_in",
+          "api_key"
+        ]
+      },
+      {
+        "id": "joker",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "ns.joker.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "lightsail",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "linode",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "linode.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "loopia",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "loopia.se"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "luadns",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "luadns.com",
+          "luadns.net",
+          "luadns.org"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "metaname",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "metaname.net"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "moniker",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "monikerdns.net"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "muumuu",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": false,
+        "account_ways": []
+      },
+      {
+        "id": "mythicbeasts",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "ns1.mythic-beasts.com",
+          "ns2.mythic-beasts.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "namebright",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "namebrightdns.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "namecheap",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "registrar-servers.com"
+        ],
+        "account_ways": [
+          "secure_sign_in",
+          "api_key"
+        ]
+      },
+      {
+        "id": "namecom",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "name.com"
+        ],
+        "account_ways": [
+          "secure_sign_in",
+          "api_key"
+        ]
+      },
+      {
+        "id": "namesilo",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "namesilo.com",
+          "dnsowl.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "netcup",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "root-dns.netcup.net",
+          "second-dns.netcup.net",
+          "third-dns.netcup.net",
+          "netcup.firstns.cc",
+          "netcup.secondns.at",
+          "netcup.thirdns.de",
+          "netcup.fourthns.systems",
+          "netcup.fifthns.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "netlify",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "netlifydns.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "njalla",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "njal.la",
+          "njalla.no",
+          "njalla.net",
+          "njalla.us"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "northwestregisteredagent",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": false,
+        "account_ways": []
+      },
+      {
+        "id": "ns1",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "nsone.net"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "o2switch",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "o2switch.net"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "openprovider",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "openprovider.nl",
+          "openprovider.eu",
+          "openprovider.be"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "ovh",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "ovh.net",
+          "ovh.com",
+          "anycast.me",
+          "ovh.ca",
+          "ovh.us"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "plesk",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "porkbun",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "porkbun.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "poweradmin",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "powerdns",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "powerdns.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "realtimeregister",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "yoursrs.com",
+          "premiumdns.zone"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "rfc2136",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "route53",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "awsdns-*"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "scaleway",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "dom.scw.cloud"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "simply",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "simply.com",
+          "simply.dk",
+          "unoeuro.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "spaceship",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "spaceship.com",
+          "spaceship.net"
+        ],
+        "account_ways": [
+          "secure_sign_in",
+          "api_key"
+        ]
+      },
+      {
+        "id": "subreg",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "gransy.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "technitium",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "transip",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "transip.net",
+          "transip.nl",
+          "transip.eu"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "uniteddomains",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "udag.de",
+          "udag.net",
+          "udag.org"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "unstoppable",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "account_ways": []
+      },
+      {
+        "id": "vercel",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "vercel-dns.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "vultr",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "vultr.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "webnamesca",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "ns1.webnames.ca",
+          "ns2.webnames.ca",
+          "ns3.webnames.ca"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "websupport",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "websupport.sk",
+          "websupport.cz",
+          "websupport.eu",
+          "webonic.hu"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "wedos",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "wedos.net",
+          "wedos.cz",
+          "wedos.eu",
+          "wedos.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "wix",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "wixdns.net"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "wordpresscom",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": true,
+        "ns_patterns": [
+          "wordpress.com"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      },
+      {
+        "id": "xserver",
+        "rail": "RailB",
+        "sharing": true,
+        "automatic": false,
+        "account_ways": []
+      },
+      {
+        "id": "zoneee",
+        "rail": "RailB",
+        "sharing": false,
+        "automatic": true,
+        "ns_patterns": [
+          "zone.eu",
+          "zone.ee",
+          "zonedata.net"
+        ],
+        "account_ways": [
+          "api_key"
+        ]
+      }
+    ]
+  }
+}
