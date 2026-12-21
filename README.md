@@ -338,8 +338,9 @@ CI runs all three on every pull request. The tests load the built `dist/index.js
 `open()` hands the widget and what `checkDomain()` returns. The widget is built and its browser simulation runs in the
 product repository, not here.
 
-A fourth check, `pnpm check:spec`, also runs in CI: every HTTP call the SDK and the widget make must be an
-operation in the pinned API spec (`spec/openapi-v1.yaml`; see `spec/README.md` to refresh it).
+A fourth check, `pnpm check:spec`, also runs in CI: every HTTP call the SDK makes must be an operation in
+the pinned API spec (`spec/openapi-v1.yaml`; see `spec/README.md` to refresh it). The widget's own calls are
+checked in the product repository.
 
 ## Versioning and release
 
