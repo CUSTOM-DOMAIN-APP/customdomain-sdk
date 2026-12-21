@@ -7,7 +7,7 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "check:spec": "node scripts/check-spec-contract.mjs"
+    "check:spec": "node scripts/check-spec-contract.mjs && node .ci/spec-coverage.mjs"
   },
   "license": "Apache-2.0",
   "repository": {

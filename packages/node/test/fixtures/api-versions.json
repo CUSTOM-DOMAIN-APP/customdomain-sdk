@@ -1,0 +1,16 @@
+{
+  "recorded": "2026-12-18 from GET https://api.customdomain.ai/v1/api-versions (CustomDomain-Version 2026-11-28)",
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-request-id": "req_08999214c718cfbc96846853761ca997"
+  },
+  "body": {
+    "current": "2026-11-28",
+    "versions": [
+      "2026-11-21",
+      "2026-11-22",
+      "2026-11-28"
+    ]
+  }
+}

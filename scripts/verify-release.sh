@@ -52,6 +52,7 @@
 # USAGE (identical locally and in CI — release.yml's verify job runs the bare form)
 #   scripts/verify-release.sh                 verify the version in packages/sdk/package.json
 #   scripts/verify-release.sh 0.4.0           verify a specific version
+#   VERIFY_NODE=1 scripts/verify-release.sh   also verify @customdomain/node at packages/node/package.json's version
 #   scripts/verify-release.sh --no-wait       fail immediately instead of polling
 #                                             (for checking an OLD release)
 set -euo pipefail
@@ -70,7 +71,7 @@ for arg in "$@"; do
 	case "$arg" in
 	--no-wait) WAIT=0 ;;
 	--help | -h)
-		sed -n '2,56p' "$0"
+		sed -n '2,57p' "$0"
 		exit 0
 		;;
 	-*)
@@ -99,6 +100,13 @@ PACKAGES=(
 	"customdomain-js	packages/sdk/src	package/src"
 	"@customdomain/react	packages/react/src	package/src"
 )
+# @customdomain/node is versioned on its own (packages/node/package.json), so it is checked only when
+# release.yml says it published it in this run (VERIFY_NODE=1), or when you ask for it locally.
+if [ "${VERIFY_NODE:-0}" = "1" ]; then
+	NODE_VERSION="$(node -p "require('./packages/node/package.json').version")" ||
+		die2 "could not read the version from packages/node/package.json"
+	PACKAGES+=("@customdomain/node	packages/node/src	package/src	$NODE_VERSION")
+fi
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -109,7 +117,9 @@ FAILURES=()
 printf 'verify-release: verifying %s against %s\n\n' "$VERSION" "$REGISTRY"
 
 for entry in "${PACKAGES[@]}"; do
-	IFS=$'\t' read -r pkg local_src tar_src <<<"$entry"
+	IFS=$'\t' read -r pkg local_src tar_src PV <<<"$entry"
+	# The browser SDK and React move in lockstep (the version under test); @customdomain/node has its own.
+	[ -n "$PV" ] || PV="$VERSION"
 	enc="$(urlencode_pkg "$pkg")"
 	[ -d "$local_src" ] || die2 "$local_src does not exist in $REPO_ROOT"
 
@@ -125,20 +135,20 @@ for entry in "${PACKAGES[@]}"; do
 			die2 "could not read dist-tags for $pkg: $(tr -d '\n' <"$TMP/err")"
 		fi
 		latest="$(jq -r '.latest // empty' "$TMP/dt.json")"
-		[ "$latest" = "$VERSION" ] && break
+		[ "$latest" = "$PV" ] && break
 		if [ "$i" -lt "$tries" ]; then
 			printf '  ... %s latest=%s, waiting for %s (attempt %s/%s)\n' \
-				"$pkg" "${latest:-none}" "$VERSION" "$i" "$tries"
+				"$pkg" "${latest:-none}" "$PV" "$i" "$tries"
 			sleep "$SLEEP_SECS"
 		fi
 	done
 
-	if [ "$latest" != "$VERSION" ]; then
-		FAILURES+=("$pkg: dist-tag latest is '${latest:-none}', expected '$VERSION' — the publish did not land")
-		printf '  FAIL  %s — latest=%s (expected %s)\n' "$pkg" "${latest:-none}" "$VERSION"
+	if [ "$latest" != "$PV" ]; then
+		FAILURES+=("$pkg: dist-tag latest is '${latest:-none}', expected '$PV': the publish did not land")
+		printf '  FAIL  %s: latest=%s (expected %s)\n' "$pkg" "${latest:-none}" "$PV"
 		continue
 	fi
-	printf '  OK    %s — dist-tag latest = %s\n' "$pkg" "$VERSION"
+	printf '  OK    %s: dist-tag latest = %s\n' "$pkg" "$PV"
 
 	# ---- 2. the tarball IS the source ----
 	# The packument (the full metadata document) is cached apart from dist-tags, and it can still lack the
@@ -150,17 +160,17 @@ for entry in "${PACKAGES[@]}"; do
 		if ! curl -sS --fail --max-time "$CURL_TIMEOUT" "$REGISTRY/$enc" -o "$TMP/pk.json" 2>"$TMP/err"; then
 			die2 "could not read the packument for $pkg: $(tr -d '\n' <"$TMP/err")"
 		fi
-		tarball="$(jq -r --arg v "$VERSION" '.versions[$v].dist.tarball // empty' "$TMP/pk.json")"
+		tarball="$(jq -r --arg v "$PV" '.versions[$v].dist.tarball // empty' "$TMP/pk.json")"
 		[ -n "$tarball" ] && break
 		if [ "$i" -lt "$tries" ]; then
 			printf '  ... %s packument has no %s tarball yet, waiting (attempt %s/%s)\n' \
-				"$pkg" "$VERSION" "$i" "$tries"
+				"$pkg" "$PV" "$i" "$tries"
 			sleep "$SLEEP_SECS"
 		fi
 	done
 	[ -n "$tarball" ] || {
-		FAILURES+=("$pkg@$VERSION has no tarball in the packument")
-		printf '  FAIL  %s@%s — no tarball published\n' "$pkg" "$VERSION"
+		FAILURES+=("$pkg@$PV has no tarball in the packument")
+		printf '  FAIL  %s@%s: no tarball published\n' "$pkg" "$PV"
 		continue
 	}
 
@@ -168,18 +178,18 @@ for entry in "${PACKAGES[@]}"; do
 	mkdir -p "$work"
 	curl -sSL --fail --max-time "$CURL_TIMEOUT" "$tarball" -o "$work/p.tgz" 2>"$TMP/err" ||
 		die2 "could not download $tarball: $(tr -d '\n' <"$TMP/err")"
-	tar xzf "$work/p.tgz" -C "$work" || die2 "could not extract the $pkg@$VERSION tarball"
+	tar xzf "$work/p.tgz" -C "$work" || die2 "could not extract the $pkg@$PV tarball"
 	[ -d "$work/$tar_src" ] || {
-		FAILURES+=("$pkg@$VERSION tarball has no $tar_src/ — did \"files\" stop including src?")
-		printf '  FAIL  %s@%s — tarball has no %s/\n' "$pkg" "$VERSION" "$tar_src"
+		FAILURES+=("$pkg@$PV tarball has no $tar_src/: did \"files\" stop including src?")
+		printf '  FAIL  %s@%s: tarball has no %s/\n' "$pkg" "$PV" "$tar_src"
 		continue
 	}
 
 	if diff -ru "$local_src" "$work/$tar_src" >"$work/diff.txt" 2>&1; then
 		printf '  OK    %s — published src/ is byte-identical to %s\n' "$pkg" "$local_src"
 	else
-		FAILURES+=("$pkg@$VERSION: published src/ differs from $local_src")
-		printf '  FAIL  %s@%s — published src/ != %s\n' "$pkg" "$VERSION" "$local_src"
+		FAILURES+=("$pkg@$PV: published src/ differs from $local_src")
+		printf '  FAIL  %s@%s: published src/ != %s\n' "$pkg" "$PV" "$local_src"
 		sed -n '1,30p' "$work/diff.txt" | sed 's/^/          /'
 	fi
 
@@ -187,11 +197,11 @@ for entry in "${PACKAGES[@]}"; do
 	# Advisory-but-reported: a missing attestation means the publish did not go
 	# through the trusted path, which is worth knowing even though the bytes are
 	# already proven correct by step 2.
-	att="$(jq -r --arg v "$VERSION" '.versions[$v].dist.attestations.url // empty' "$TMP/pk.json")"
+	att="$(jq -r --arg v "$PV" '.versions[$v].dist.attestations.url // empty' "$TMP/pk.json")"
 	if [ -n "$att" ]; then
 		printf '  OK    %s — provenance attestation recorded\n' "$pkg"
 	else
-		printf '  WARN  %s@%s — no provenance attestation on the registry metadata.\n' "$pkg" "$VERSION"
+		printf '  WARN  %s@%s: no provenance attestation on the registry metadata.\n' "$pkg" "$PV"
 		printf '        Was this published outside .github/workflows/release.yml?\n'
 	fi
 	printf '\n'
