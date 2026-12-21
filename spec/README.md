@@ -2,8 +2,9 @@
 
 `openapi-v1.yaml` is a copy of the published CustomDomain™ public API contract (`/v1`), the same
 document the API reference at docs.customdomain.ai is built from. CI reads it to check that every
-HTTP call the SDK and the widget make is an operation the API describes
-(`scripts/check-spec-contract.mjs`, run by the `spec-contract` job in `ci.yml`). It is a pinned copy
+HTTP call the SDK makes is an operation the API describes
+(`scripts/check-spec-contract.mjs`, run by the `spec-contract` job in `ci.yml`); the widget's own calls are checked in
+the product repository. It is a pinned copy
 on purpose: the check needs no network access and never depends on another repository.
 
 ## Refreshing it

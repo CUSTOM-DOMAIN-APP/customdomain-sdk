@@ -56,7 +56,15 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ## [0.7.0]
 
-Minor release: new options, new callbacks, a new Node entry point for webhooks and a new error class on the existing calls, no removed or renamed API. The date is added when the `v0.7.0` tag is pushed. Behaviour changes callers should read first: the default 30 second timeout and two retries, exact record matching in `checkRecords`, and the secret key refusal in a browser.
+Minor release: new options, new callbacks, a new Node entry point for webhooks and a new error class on the existing calls, no removed or renamed API. Behaviour changes callers should read first: the default 30 second timeout and two retries, exact record matching in `checkRecords`, and the secret key refusal in a browser. The date is added when the `v0.7.0` tag is pushed, in the same commit as the tag. Until then this section is not on npm, although the sentence near the top of this file says every version below is.
+
+### Held for an owner decision
+
+Three items are not in 0.7.0 as it stands. Each needs an owner decision; once decided, its line drops into **Added** or **Changed** below.
+
+- **The `window.entri` compatibility shim** (`customdomain-js`): `open()` still installs it unconditionally (`installEntriCompat`, `packages/sdk/src/index.ts`). The decision is whether it stays on by default or becomes opt in. If it changes, add a **Changed** line.
+- **Nameserver move methods** (`customdomain-js`, from pull request #21): not in this branch. If wanted, add an **Added** line for the methods and their types.
+- **The server helpers package** (P34): not included. If wanted, add an **Added** line naming the package, and extend the lockstep sentence at the top of this file.
 
 ### Added
 
