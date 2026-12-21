@@ -40,9 +40,9 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ## [Unreleased]
 
-## [0.7.0]
+## [0.7.0] (2026-12-21)
 
-Minor release: new options, new callbacks, a new Node entry point for webhooks and a new error class on the existing calls, no removed or renamed API. The date is added when the `v0.7.0` tag is pushed. Behaviour changes callers should read first: the default 30 second timeout and two retries, exact record matching in `checkRecords`, and the secret key refusal in a browser.
+Minor release: new options, new callbacks, a new Node entry point for webhooks and a new error class on the existing calls, no removed or renamed API. Behaviour changes callers should read first: the default 30 second timeout and two retries, exact record matching in `checkRecords`, and the secret key refusal in a browser.
 
 ### Added
 
