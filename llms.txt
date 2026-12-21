@@ -4,10 +4,10 @@
 > users connect their own custom domain (for example `acme.com` instead of `acme.yourapp.com`)
 > with DNS records written for them, domain verification, and TLS certificate issuance.
 
-This repository contains the public browser clients only (backend and infrastructure are a
-separate private repository). Two packages publish to npm in lockstep, versions are on npm and in the CHANGELOG:
+This repository contains the public client packages (backend and infrastructure are a
+separate private repository). Two browser packages publish to npm in lockstep, versions are on npm and in the CHANGELOG:
 `customdomain-js` (framework agnostic SDK, exposes `window.customdomain`) and `@customdomain/react`
-(React hook and component bindings around the SDK). Both open an embeddable widget that a SaaS
+(React hook and component bindings around the SDK). A third package, `@customdomain/node` (server SDK), publishes on its own version. The two browser packages open an embeddable widget that a SaaS
 application mounts so its end users can connect a domain without manual DNS work. Providers with an automatic
 write path (scoped API token, provider OAuth, or Domain Connect) are marked in the live list at
 https://api.customdomain.ai/v1/providers/census; the rest use a guided manual flow with automatic verification. Record writes,
@@ -31,6 +31,9 @@ verification and ACME certificate issuance happen server side.
 - [@customdomain/react README](packages/react/README.md): the `useCustomdomain()` hook and
   `<CustomdomainConnect>` component, the callback-prop-to-window-event mapping, and selling
   domains with `purchaseDomain()` and `onPurchase`.
+- [@customdomain/node README](packages/node/README.md): the server SDK with its own version, a typed client for every
+  public API operation: `mintToken` (widget tokens), `listAllConnections` and `paginate` (walk every page),
+  `verifySignature` and `parseWebhook` (check and parse a webhook delivery), with retries, idempotency keys and typed errors.
 - [Verifying webhooks](packages/sdk/README.md#verifying-webhooks-node): `verifyWebhook({ secret, headers, body })`
   from the Node only entry point `customdomain-js/webhooks` checks `CustomDomain-Signature` over
   `<timestamp>.<raw body>` in constant time, refuses a delivery outside 300 seconds, and takes
@@ -44,5 +47,5 @@ verification and ACME certificate issuance happen server side.
 
 - [Repository](https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk): source, CI
   (`.github/workflows/ci.yml`), and the provenance-signed release workflow
-  (`.github/workflows/release.yml`) for both packages.
+  (`.github/workflows/release.yml`) for all three packages.
 - [License](LICENSE): Apache-2.0.

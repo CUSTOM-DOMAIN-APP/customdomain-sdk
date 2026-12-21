@@ -302,6 +302,7 @@ No build step: the hosted bundle attaches `window.customdomain`.
 .
 ├── packages/sdk/         # customdomain-js: window.customdomain, framework agnostic
 ├── packages/react/       # @customdomain/react: hooks and components over the SDK
+├── packages/node/        # @customdomain/node: the server SDK (typed API client, token minting, webhook checks)
 ├── packages/widget/      # a pointer: the widget is built in the product repository; its protocol is pinned in packages/sdk/protocol/
 ├── scripts/              # verify-release.sh (npm serves what this repo says) · release-notes.sh
 ├── llms.txt              # machine-readable index of this repo, for agents
@@ -309,7 +310,7 @@ No build step: the hosted bundle attaches `window.customdomain`.
 ```
 
 Entry point: [`packages/sdk/src/index.ts`](packages/sdk/src/index.ts). Per-package APIs:
-[`packages/sdk/README.md`](packages/sdk/README.md) · [`packages/react/README.md`](packages/react/README.md).
+[`packages/sdk/README.md`](packages/sdk/README.md) · [`packages/react/README.md`](packages/react/README.md) · [`packages/node/README.md`](packages/node/README.md).
 
 ```mermaid
 flowchart LR
@@ -341,11 +342,12 @@ the OAuth journey, the manual fallback, locale and white-label theming, sequenti
 resume of a live domain, and share-link minting against a stub control plane with real wire shapes.
 
 A sixth check, `pnpm check:spec`, also runs in CI: every HTTP call the SDK and the widget make must be an
-operation in the pinned API spec (`spec/openapi-v1.yaml`; see `spec/README.md` to refresh it).
+operation in the pinned API spec (`spec/openapi-v1.yaml`; see `spec/README.md` to refresh it), and
+every public operation in the pinned spec copy (`spec/openapi-v1.json`) must have a typed method in `@customdomain/node`.
 
 ## Versioning and release
 
-[Semantic Versioning](https://semver.org/). The two published packages move in lockstep and share
+[Semantic Versioning](https://semver.org/). The browser SDK and the React bindings move in lockstep; `@customdomain/node` has its own version. All three share
 one [CHANGELOG.md](./CHANGELOG.md). Every published version has a `vX.Y.Z` tag and a
 [GitHub release](https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/releases) whose notes are
 that version's CHANGELOG entry.
