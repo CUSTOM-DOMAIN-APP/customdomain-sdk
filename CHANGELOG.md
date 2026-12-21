@@ -51,6 +51,8 @@ missing, the workflow falls back to notes generated from commits and pull reques
 - **Release:** `release.yml` publishes `@customdomain/node` after the build with `--provenance`. A manual run is a dry
   run by default, a version already on npm is skipped, and `scripts/verify-release.sh` checks the package on the
   live registry (`VERIFY_NODE=1`) when the run published it. Nothing has been published yet.
+- **CI:** the `spec-contract` job and `pnpm check:spec` also run `.ci/spec-coverage.mjs`, which fails when a public
+  operation in the pinned spec has no method in `@customdomain/node`. `llms.txt` lists the new package.
 
 ## [0.7.0]
 

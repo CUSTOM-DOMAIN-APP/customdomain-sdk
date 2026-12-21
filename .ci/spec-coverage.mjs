@@ -7,7 +7,7 @@
 //   - an operation has no table row or no method, or the row's method or path differs from the spec,
 //   - the client has a method the spec no longer lists,
 //   - the client was generated from another copy of the spec (sha256 in the generated header).
-// It needs no install and no network, so it runs first in CI and in scripts/ci-local.sh.
+// It needs no install and no network, so it runs in the spec-contract job of .github/workflows/ci.yml and as part of `pnpm check:spec`.
 //
 //   node .ci/spec-coverage.mjs                  check against the pinned copy
 //   node .ci/spec-coverage.mjs --live           also compare the pinned copy with the live spec (network)

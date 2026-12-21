@@ -342,7 +342,8 @@ the OAuth journey, the manual fallback, locale and white-label theming, sequenti
 resume of a live domain, and share-link minting against a stub control plane with real wire shapes.
 
 A sixth check, `pnpm check:spec`, also runs in CI: every HTTP call the SDK and the widget make must be an
-operation in the pinned API spec (`spec/openapi-v1.yaml`; see `spec/README.md` to refresh it).
+operation in the pinned API spec (`spec/openapi-v1.yaml`; see `spec/README.md` to refresh it), and
+every public operation in the pinned spec copy (`spec/openapi-v1.json`) must have a typed method in `@customdomain/node`.
 
 ## Versioning and release
 
