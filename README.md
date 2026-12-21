@@ -332,15 +332,13 @@ pnpm install
 pnpm -r build        # react typechecks against the SDK's generated .d.ts, so build first
 pnpm -r typecheck
 pnpm -r test         # runtime tests of the built SDK bundle, under node --test
-pnpm sim             # drives the built widget through headless Chromium, 6 scenarios
 ```
 
-CI runs all five on every pull request. The tests load the built `dist/index.js` and check what
-`open()` hands the widget and what `checkDomain()` returns. The sim is a behavior gate, not a unit test: it walks
-the OAuth journey, the manual fallback, locale and white-label theming, sequential multi-domain,
-resume of a live domain, and share-link minting against a stub control plane with real wire shapes.
+CI runs all three on every pull request. The tests load the built `dist/index.js` and check what
+`open()` hands the widget and what `checkDomain()` returns. The widget is built and its browser simulation runs in the
+product repository, not here.
 
-A sixth check, `pnpm check:spec`, also runs in CI: every HTTP call the SDK and the widget make must be an
+A fourth check, `pnpm check:spec`, also runs in CI: every HTTP call the SDK and the widget make must be an
 operation in the pinned API spec (`spec/openapi-v1.yaml`; see `spec/README.md` to refresh it).
 
 ## Versioning and release
@@ -360,7 +358,7 @@ a release that silently never fires produces no failing check anywhere else.
 
 ## Known limitations
 
-- `@customdomain/widget` is `private: true` and served hosted from app.customdomain.ai. You cannot self-host that bundle, and the copy here exists for CI's browser simulation.
+- `@customdomain/widget` is `private: true` and served hosted from app.customdomain.ai. You cannot self-host that bundle. The widget is built and its browser simulation runs in the product repository; no widget source lives here.
 - Providers without a usable delegated write API get the guided manual flow. The counts per mode (provider API, OAuth, Domain Connect, manual) change as providers are added, so read them from the live list: `GET https://api.customdomain.ai/v1/providers/census`.
 - Widget tokens must be minted by your server. There is no browser-safe API key, by design.
 
