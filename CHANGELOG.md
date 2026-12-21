@@ -1,9 +1,10 @@
 # Changelog
 
-Notable changes to the two packages published from this repo:
-[`customdomain-js`](https://www.npmjs.com/package/customdomain-js) and
-[`@customdomain/react`](https://www.npmjs.com/package/@customdomain/react). They are versioned
-and released in lockstep, so one entry covers both, and the package a change lands in is named on
+Notable changes to the packages published from this repo:
+[`customdomain-js`](https://www.npmjs.com/package/customdomain-js),
+[`@customdomain/react`](https://www.npmjs.com/package/@customdomain/react) and
+[`@customdomain/node`](https://www.npmjs.com/package/@customdomain/node). The first two are versioned
+and released in lockstep (`@customdomain/node` has its own version), so one entry covers both, and the package a change lands in is named on
 each line. `@customdomain/widget` is `private: true` and never published; it appears here only
 when a change to it alters what an integrator sees through the hosted widget.
 
@@ -39,6 +40,17 @@ missing, the workflow falls back to notes generated from commits and pull reques
 ---
 
 ## [Unreleased]
+
+### Added
+
+- **`@customdomain/node` 0.1.0** (new package, `packages/node`): the server SDK for Node. A typed method for every
+  public API operation, generated from the pinned spec; retries that honour `Retry-After`; an `Idempotency-Key` on
+  every POST; typed errors with the request id; `paginate` and `listAllConnections` (a repeated cursor stops with
+  `cursor_loop`); `mintToken`; `verifySignature` and `parseWebhook` over the same check as `customdomain-js/webhooks`.
+  It has its own version and its own README, and is not part of the lockstep pair.
+- **Release:** `release.yml` publishes `@customdomain/node` after the build with `--provenance`. A manual run is a dry
+  run by default, a version already on npm is skipped, and `scripts/verify-release.sh` checks the package on the
+  live registry (`VERIFY_NODE=1`) when the run published it. Nothing has been published yet.
 
 ## [0.7.0]
 

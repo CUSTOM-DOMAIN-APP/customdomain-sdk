@@ -1,6 +1,6 @@
 name: release
 
-# Publish customdomain-js + @customdomain/react to npm WITH PROVENANCE: the
+# Publish customdomain-js + @customdomain/react + @customdomain/node to npm WITH PROVENANCE: the
 # verifiable "built & published from custom-domain-app/customdomain-js" link
 # that shows on npmjs.com (your npm<->GitHub sync).
 #
@@ -12,7 +12,8 @@ name: release
 #      workflow as a Trusted Publisher for each package (org customdomain).
 #      Then no secret is needed; `id-token: write` below is what npm verifies.
 #   B) TOKEN: add a granular npm automation token as the repo secret NPM_TOKEN
-#      (publish scope for `customdomain-js` + the `@customdomain` scope).
+#      (publish scope for `customdomain-js` + the `@customdomain` scope, which covers
+#      `@customdomain/react` and `@customdomain/node`).
 # Either way `--provenance` records the attestation. NEVER paste a token in
 # chat/issues; it goes in Settings -> Secrets only.
 on:
@@ -66,6 +67,27 @@ jobs:
             pnpm publish --no-git-checks --provenance --access public
           fi
 
+      # @customdomain/node (the server package) has its own version, in packages/node/package.json,
+      # so it is not part of the lockstep pair above. Same gate: a manual run defaults to a dry run
+      # (nothing is published), a real run publishes with --provenance. A version that is already on npm
+      # is skipped, so a tag for the browser SDK never fails on a republish of the server package.
+      # It reaches the live registry check below through VERIFY_NODE, only when this run published it.
+      - name: Publish @customdomain/node
+        id: publish_node
+        working-directory: packages/node
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            pnpm publish --no-git-checks --dry-run
+          elif [ -n "$(npm view "@customdomain/node@${VERSION}" version 2>/dev/null)" ]; then
+            echo "::notice::@customdomain/node@$VERSION is already on npm, not publishing it again"
+          else
+            pnpm publish --no-git-checks --provenance --access public
+            echo "published=1" >> "$GITHUB_OUTPUT"
+          fi
+
       # Fires on a real tag push OR a non-dry-run manual dispatch, never a
       # dry run, mirroring the publish gate above so a Release never appears
       # without a real npm publish behind it. Reads the version from the SDK
@@ -89,6 +111,8 @@ jobs:
       # command locally: `scripts/verify-release.sh`.
       - name: VERIFY on the live registry (dist-tags + tarball diff + provenance)
         if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false) }}
+        env:
+          VERIFY_NODE: ${{ steps.publish_node.outputs.published == '1' && '1' || '0' }}
         run: scripts/verify-release.sh
 
       # Gated on the verification above (a failed step fails the job, so this

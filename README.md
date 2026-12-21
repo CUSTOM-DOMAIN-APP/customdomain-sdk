@@ -302,6 +302,7 @@ No build step: the hosted bundle attaches `window.customdomain`.
 .
 ├── packages/sdk/         # customdomain-js: window.customdomain, framework agnostic
 ├── packages/react/       # @customdomain/react: hooks and components over the SDK
+├── packages/node/        # @customdomain/node: the server SDK (typed API client, token minting, webhook checks)
 ├── packages/widget/      # a pointer: the widget is built in the product repository; its protocol is pinned in packages/sdk/protocol/
 ├── scripts/              # verify-release.sh (npm serves what this repo says) · release-notes.sh
 ├── llms.txt              # machine-readable index of this repo, for agents
@@ -309,7 +310,7 @@ No build step: the hosted bundle attaches `window.customdomain`.
 ```
 
 Entry point: [`packages/sdk/src/index.ts`](packages/sdk/src/index.ts). Per-package APIs:
-[`packages/sdk/README.md`](packages/sdk/README.md) · [`packages/react/README.md`](packages/react/README.md).
+[`packages/sdk/README.md`](packages/sdk/README.md) · [`packages/react/README.md`](packages/react/README.md) · [`packages/node/README.md`](packages/node/README.md).
 
 ```mermaid
 flowchart LR
@@ -345,7 +346,7 @@ operation in the pinned API spec (`spec/openapi-v1.yaml`; see `spec/README.md` t
 
 ## Versioning and release
 
-[Semantic Versioning](https://semver.org/). The two published packages move in lockstep and share
+[Semantic Versioning](https://semver.org/). The browser SDK and the React bindings move in lockstep; `@customdomain/node` has its own version. All three share
 one [CHANGELOG.md](./CHANGELOG.md). Every published version has a `vX.Y.Z` tag and a
 [GitHub release](https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/releases) whose notes are
 that version's CHANGELOG entry.
