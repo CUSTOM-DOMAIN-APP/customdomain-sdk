@@ -300,7 +300,7 @@ No build step: the hosted bundle attaches `window.customdomain`.
 
 ```text
 .
-├── packages/sdk/         # customdomain-js: window.customdomain, framework agnostic
+├── packages/sdk/         # customdomain-js: framework agnostic (window.customdomain via script tag or opt in)
 ├── packages/react/       # @customdomain/react: hooks and components over the SDK
 ├── packages/widget/      # a pointer: the widget is built in the product repository; its protocol is pinned in packages/sdk/protocol/
 ├── scripts/              # verify-release.sh (npm serves what this repo says) · release-notes.sh

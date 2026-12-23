@@ -42,7 +42,7 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 ## [0.7.0]
 
-Minor release: new options, new callbacks, a new Node entry point for webhooks and a new error class on the existing calls, no removed or renamed API. The date is added when the `v0.7.0` tag is pushed. Behaviour changes callers should read first: the default 30 second timeout and two retries, exact record matching in `checkRecords`, and the secret key refusal in a browser.
+New options, new callbacks, a new Node entry point for webhooks and a new error class on the existing calls. One change breaks code that relied on a global: importing the npm package no longer sets `window.customdomain` or `window.entri` (see the first item under Changed). The date is added when the `v0.7.0` tag is pushed. Behaviour changes callers should read first: that opt in global, the default 30 second timeout and two retries, exact record matching in `checkRecords`, and the secret key refusal in a browser.
 
 ### Added
 
@@ -68,6 +68,19 @@ Minor release: new options, new callbacks, a new Node entry point for webhooks a
 
 ### Changed
 
+- **Breaking: the browser globals are opt in for npm users** (`customdomain-js`). Importing the ES module or the
+  CJS build no longer sets `window.customdomain`, no longer installs the `window.entri` compatibility surface
+  and no longer fires `customdomain:ready`. To get the old behaviour back, add one line: `import "customdomain-js/global";`
+  (sets `window.customdomain` and `window.entri`), or call `installGlobal()` from `customdomain-js`
+  (`window.customdomain` only) or `installGlobal({ entriCompat: true })` (both). `installEntriCompat` is now
+  exported from the main entry, and `package.json` gains a `sideEffects` field naming only the global entries.
+  `customdomain-js/global` shares the main build, so `window.customdomain` and the `customdomain` and
+  `CustomDomainError` you import from `customdomain-js` are the same objects.
+  The script tag build (`customdomain-sdk.js`) still sets both globals, with one difference: an existing
+  `window.entri` is now left alone. When one is already there, the shim is not installed, and `entri:ready` and
+  the `onSuccess` alias are not sent. The same applies to the opt in paths (`installGlobal({ entriCompat: true })`
+  and `customdomain-js/global`). `window.customdomain` is still set.
+  `@customdomain/react` is unaffected: it falls back to the imported instance when the global is absent.
 - **`customdomain-js`**: `RemovedResult` carries `removedCount`, `restoredCount` and `leftInPlaceCount`, which is what the
   widget sends today. The `removed`, `restored` and `leftInPlace` record lists are now optional and deprecated
   (the widget no longer sends them).

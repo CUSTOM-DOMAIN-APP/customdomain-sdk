@@ -6,7 +6,7 @@
 
 This repository contains the public browser clients only (backend and infrastructure are a
 separate private repository). Two packages publish to npm in lockstep, versions are on npm and in the CHANGELOG:
-`customdomain-js` (framework agnostic SDK, exposes `window.customdomain`) and `@customdomain/react`
+`customdomain-js` (framework agnostic SDK; `window.customdomain` comes from the script tag, or by importing `customdomain-js/global`) and `@customdomain/react`
 (React hook and component bindings around the SDK). Both open an embeddable widget that a SaaS
 application mounts so its end users can connect a domain without manual DNS work. Providers with an automatic
 write path (scoped API token, provider OAuth, or Domain Connect) are marked in the live list at
@@ -27,7 +27,7 @@ verification and ACME certificate issuance happen server side.
   `customdomain:request-close`, `customdomain:doc-click`, `customdomain:open-url`, `customdomain:pane`,
   `customdomain:review`, `customdomain:resume` and `customdomain:removed` (every message in the pinned
   `protocol/protocol.json`, protocol version 2), plus `appReturn(resume)` and `back()`. Includes a `window.entri` compatibility
-  shim for drop-in migration.
+  shim for drop-in migration (on in the script tag build, opt in for npm users with `customdomain-js/global`).
 - [@customdomain/react README](packages/react/README.md): the `useCustomdomain()` hook and
   `<CustomdomainConnect>` component, the callback-prop-to-window-event mapping, and selling
   domains with `purchaseDomain()` and `onPurchase`.

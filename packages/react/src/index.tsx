@@ -1,7 +1,7 @@
 /**
  * @customdomain/react — a thin, idiomatic React wrapper around `customdomain-js`.
  *
- * The vanilla SDK renders the widget in an iframe, exposes `window.customdomain`,
+ * The vanilla SDK renders the widget in an iframe, can expose `window.customdomain` on request,
  * and bridges the widget's postMessage protocol onto `customdomain:*` window
  * CustomEvents. This package surfaces that flow as a React hook
  * (`useCustomdomain`) and a declarative component (`<CustomdomainConnect>`),
@@ -141,7 +141,7 @@ export interface UseCustomdomainResult {
   removeDomain: (overrides?: Partial<OpenConfig>) => { close: () => void } | undefined;
   /** Close/tear down the modal. */
   close: () => void;
-  /** True once `window.customdomain` is available (client-side). */
+  /** True once the SDK is available in the browser (client-side). */
   ready: boolean;
 }
 
@@ -177,8 +177,11 @@ const WRAPPER_ONLY_KEYS = [
 /** Resolve the SDK instance, or null during SSR. */
 function getSdk(): CustomDomain | null {
   if (typeof window === "undefined") return null;
-  // Importing the package registers `window.customdomain`; fall back to the
-  // imported singleton (identical object) for resilience.
+  // Importing the package does not register `window.customdomain` (opt in with
+  // installGlobal() or `import "customdomain-js/global"`). Use the global when
+  // present, else the imported singleton. For npm users both are the same object,
+  // because the global entry shares the main build. A script tag global is a
+  // separate instance with its own CustomDomainError class.
   return window.customdomain ?? sdkSingleton;
 }
 
