@@ -126,6 +126,8 @@ and `CustomDomainError`.
 
 ## Selling domains
 
+Buying is not available on the hosted service today: a checkout answers `503` before anyone pays.
+
 `purchaseDomain()` opens the widget on the buy-a-domain screen. It is the only way in: the SDK
 gates that screen on a `purchase` flag that is not part of `OpenConfig`, so `open()` cannot
 reach it.

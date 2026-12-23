@@ -68,6 +68,7 @@ Minor release: new options, new callbacks, a new Node entry point for webhooks a
 
 ### Changed
 
+- **Both READMEs**: say that buying a domain (`purchaseDomain()`) is not available on the hosted service today. No code change.
 - **`customdomain-js`**: `RemovedResult` carries `removedCount`, `restoredCount` and `leftInPlaceCount`, which is what the
   widget sends today. The `removed`, `restored` and `leftInPlace` record lists are now optional and deprecated
   (the widget no longer sends them).
