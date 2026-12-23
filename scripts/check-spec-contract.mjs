@@ -119,6 +119,18 @@ function readCalls(file) {
     calls.push({ method, path: normalize(call[1]), where: where(m.index) });
   }
 
+  // this.connectionCall(cfg, "POST", `${connectionPath(id)}/nameservers:migrate`, body): the connection and
+  // nameserver methods. connectionPath(id) is /v1/connections/{id}; no method means the call is not read.
+  const connRe = /^this\.connectionCall\(\s*cfg,\s*"([A-Z]+)",\s*(?:`\$\{connectionPath\([^)]*\)\}([^`]*)`|connectionPath\([^)]*\))/;
+  let connRead = 0;
+  for (const m of src.matchAll(/\bthis\.connectionCall\(/g)) {
+    const call = src.slice(m.index, m.index + 300).match(connRe);
+    if (!call) continue;
+    connRead++;
+    calls.push({ method: call[1], path: normalize("/v1/connections/${id}" + (call[2] || "")), where: where(m.index) });
+  }
+  const connSites = (src.match(/\bthis\.connectionCall\(/g) || []).length;
+
   // Blind-spot guard: count every request site, then subtract the ones read
   // above and the widget's own request helper (it forwards a `path` variable;
   // its callers are the read sites). Anything left is a call this script cannot
@@ -129,10 +141,11 @@ function readCalls(file) {
   const fetchSites = (src.match(/\bfetch\(/g) || []).length;
   // The SDK transport's one fetch sends whatever url sendJson was given; its callers are the read sites.
   const fetchHelper =
-    (src.match(/\bfetch\(`\$\{this\.base\}\$\{path\}`/g) || []).length + (src.match(/\bfetch\(args\.url,/g) || []).length;
+    (src.match(/\bfetch\(`\$\{this\.base\}\$\{path\}`/g) || []).length + (src.match(/\bfetch\(args\.url,/g) || []).length +
+    (src.match(/\bfetch\(`\$\{cfg\.apiBase \|\| this\.apiBase\}\$\{path\}`/g) || []).length;
   // sendJson's own definition is not a call site.
   const sendSites = (src.match(/\bsendJson\(/g) || []).length - (src.match(/\bfunction sendJson\(/g) || []).length;
-  const unread = reqSites - reqRead - reqForwarded + (fetchSites - fetchRead - fetchHelper) + (sendSites - sendRead);
+  const unread = reqSites - reqRead - reqForwarded + (fetchSites - fetchRead - fetchHelper) + (sendSites - sendRead) + (connSites - connRead);
   return { calls, unread };
 }
 
