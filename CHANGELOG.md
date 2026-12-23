@@ -68,18 +68,22 @@ Minor release: new options, new callbacks, a new Node entry point for webhooks a
 
 - **`customdomain-js`**: the nameserver methods. They drive a domain's nameserver move with the end
   user's widget token, over the routes the hosted widget itself calls:
-  - `getNameserverMove(connectionId, { token, apiBase? })` reads
+  - `getNameserverMove(connectionId, { token, apiBase?, ...requestOptions })` reads
     `GET /v1/connections/{id}/nameservers` and resolves `null` when no move was started (a 404).
-  - `startNameserverMove(connectionId, consent, { token, apiBase?, copyReviewed? })` posts to
+  - `startNameserverMove(connectionId, consent, { token, apiBase?, copyReviewed?, ...requestOptions })` posts to
     `.../nameservers:migrate`. `copyReviewed: true` confirms the copy of a move in `needs_review`,
     as the widget does.
-  - `rollbackNameservers(connectionId, target?, { token, apiBase? })` posts to
+  - `rollbackNameservers(connectionId, target?, { token, apiBase?, ...requestOptions })` posts to
     `.../nameservers:rollback`. It takes the target before the config, or no target:
     `rollbackNameservers(id, { token })` and `rollbackNameservers(id, "previous", { token })`.
 
   They resolve a `NameserverMove`, the API's answer mapped to camelCase: a field the API did not
   send is absent, and the lists, counts and flags read as empty, zero and false. A refusal rejects
   with a `CustomDomainError` carrying the API's `code`, `status` and `details`.
+  These methods and `getConnection` send the version and SDK headers and take the request options
+  (`timeoutMs`, `signal`, `retries`, `idempotencyKey`) like every other call. The two reads are
+  retried after a failure; the two that change the move are sent once, unless you pass an
+  `idempotencyKey`. Not available on the hosted service today.
 - **`customdomain-js`**: the consent of `startNameserverMove`, `{ id, version }`, is required by the
   type and checked when called. A missing one, or one whose id or version is blank or not a string,
   rejects with a `CustomDomainError` of code `InvalidConsentError` before anything is sent. They are
@@ -95,7 +99,7 @@ Minor release: new options, new callbacks, a new Node entry point for webhooks a
   a connection, or an open move, that is not that end user's. Mint the token with the domain's
   `end_user_ref`. The `token_wrong_end_user` answers need the CustomDomain API release of November
   2026; an API from before it answers those calls without them.
-- **`customdomain-js`**: `getConnection(connectionId, { token, apiBase? })` and the connection's
+- **`customdomain-js`**: `getConnection(connectionId, { token, apiBase?, ...requestOptions })` and the connection's
   `dns_hosting` field. It reads `GET /v1/connections/{id}` with a widget token and resolves a
   `Connection` view: `id`, `applicationId`, `domain`, `host?`, `providerId?`, `setupType`, `status`,
   `createdAt` and `dnsHosting?`. Only those fields come through, so nothing else the answer carries

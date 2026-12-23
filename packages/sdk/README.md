@@ -69,10 +69,10 @@ script exposes the same instance as `window.customdomain`.
 | `open(config)` | Open the connect widget, or the flow `mode` names. Returns `{ close }`. |
 | `checkDomain(domain, { token, dnsRecords? })` | Pre-flight a domain: provider, which connection rails can run, root-domain support, record conflicts, and the Public Suffix List split. Pass `dnsRecords` to check conflicts against the records you intend to write. Every field is listed under [Pre-flight with `checkDomain`](#pre-flight-with-checkdomain). Throws a `CustomDomainError` with `status` set, see [Errors and retries](#errors-and-retries); both methods also take the [request options](#request-options). |
 | `checkRecords(domain, { token, dnsRecords })` | Check a record set against live public DNS. Resolves to `{ domain, inSync, records }`, one entry per record with the values observed. Throws like `checkDomain`. |
-| `getNameserverMove(connectionId, { token, apiBase? })` | A connection's nameserver move: its state, the old and new nameservers, what it waits on and what to do next. Resolves `null` when no move was started. See [Nameserver moves](#nameserver-moves). |
-| `startNameserverMove(connectionId, consent, { token, apiBase?, copyReviewed? })` | Start the move, or resume the open one, with the consent the end user gave. `consent` (`{ id, version }`) is required by the type and checked when called. |
-| `rollbackNameservers(connectionId, target?, { token, apiBase? })` | Move the nameservers back, to `previous` or `registrar_default`; with no target the API chooses. |
-| `getConnection(connectionId, { token, apiBase? })` | Read a connection: its identity, status and `dnsHosting`, who runs the domain's DNS. See [Who runs a domain's DNS](#who-runs-a-domains-dns). |
+| `getNameserverMove(connectionId, { token, apiBase?, ...requestOptions })` | A connection's nameserver move: its state, the old and new nameservers, what it waits on and what to do next. Resolves `null` when no move was started. See [Nameserver moves](#nameserver-moves). |
+| `startNameserverMove(connectionId, consent, { token, apiBase?, copyReviewed?, ...requestOptions })` | Start the move, or resume the open one, with the consent the end user gave. `consent` (`{ id, version }`) is required by the type and checked when called. |
+| `rollbackNameservers(connectionId, target?, { token, apiBase?, ...requestOptions })` | Move the nameservers back, to `previous` or `registrar_default`; with no target the API chooses. |
+| `getConnection(connectionId, { token, apiBase?, ...requestOptions })` | Read a connection: its identity, status and `dnsHosting`, who runs the domain's DNS. See [Who runs a domain's DNS](#who-runs-a-domains-dns). |
 | `purchaseDomain(config)` | Open the widget on the buy-a-domain screen. |
 | `removeDomain(config)` | Open the widget on the removal flow for a connected domain. Pass `connectionId`, or the domain as `domain` / `prefilledDomain`. Returns `{ close }`. See [Removing a domain](#removing-a-domain). |
 | `loadSharedFlow(url, config?)` | Resume a shared "finish setup" link with your branding. The link must be on the widget's own origin (`config.widgetBase`, or `https://app.customdomain.ai` by default), because the token you pass in `config` is sent to the page it opens. Any other link, a missing one or one that is not a URL included, throws a `CustomDomainError` with code `InvalidLinkError` and opens nothing, so a hand-off page can pass it the `link` query parameter as it arrives. |
@@ -274,7 +274,7 @@ token (`POST /v1/tokens` with `domain` and `end_user_ref`) over the routes the h
 | `startNameserverMove(connectionId, consent, { token, copyReviewed? })` | `POST /v1/connections/{id}/nameservers:migrate` | The move as far as it got. |
 | `rollbackNameservers(connectionId, target?, { token })` | `POST /v1/connections/{id}/nameservers:rollback` | The move, `rolled_back` once the move back is made. |
 
-Each also takes `apiBase`, like `checkDomain`. `connectionId` is the id you kept from the connect
+Each also takes `apiBase`, like `checkDomain`, and the [request options](#request-options) (`timeoutMs`, `signal`, `retries`, `idempotencyKey`). `connectionId` is the id you kept from the connect
 (`jobId` of `customdomain:success`).
 
 ```ts
@@ -467,7 +467,9 @@ Every call to the API accepts these, next to `token`. Set the first three as def
 
 A call that changes something is retried only when it carries an `Idempotency-Key`; the SDK
 generates one for the calls that accept it. `checkDomain` and `checkRecords` only read, so they
-retry without one.
+retry without one. So do `getConnection` and `getNameserverMove`. `startNameserverMove` and
+`rollbackNameservers` change the move: they are sent once, and again only if you pass an
+`idempotencyKey`.
 
 ```ts
 import { customdomain, CustomDomainError } from "customdomain-js";

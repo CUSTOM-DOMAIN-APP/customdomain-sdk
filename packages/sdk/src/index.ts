@@ -19,7 +19,7 @@
  */
 
 import { installEntriCompat } from "./compat";
-import { ChallengeRequiredError, CustomDomainError, sendJson, toError, type ClientOptions, type RequestOptions } from "./transport";
+import { ChallengeRequiredError, CustomDomainError, sendJson, type ClientOptions, type RequestOptions } from "./transport";
 
 export { ChallengeRequiredError, CustomDomainError };
 export type { ClientOptions, RequestOptions };
@@ -662,11 +662,12 @@ export interface CheckRecordsResult {
 }
 
 /** What a call about one connection needs: the widget token, and where the CustomDomain API is. */
-export interface ConnectionCallConfig {
+export interface ConnectionCallConfig extends RequestOptions {
   /** A widget token minted on your server (`POST /v1/tokens`) for this domain and the end user it belongs to. */
   token: string;
   /** The CustomDomain API base URL. Defaults to the one the instance was built with, else CustomDomain™ cloud. */
   apiBase?: string;
+  // `timeoutMs`, `signal`, `retries` and `idempotencyKey` come from RequestOptions, as on checkDomain.
 }
 
 /**
@@ -1227,10 +1228,12 @@ export class CustomDomain {
    * for any other refusal; `NameserverMoveErrorCode` lists the codes to expect, among them `token_wrong_end_user`.
    */
   async getNameserverMove(connectionId: string, cfg: ConnectionCallConfig): Promise<NameserverMove | null> {
-    const res = await this.connectionCall(cfg, "GET", `${connectionPath(connectionId)}/nameservers`);
-    if (res.status === 404) return null;
-    if (!res.ok) throw await toError(res);
-    return nameserverMoveFrom(await res.json());
+    try {
+      return nameserverMoveFrom(await this.connectionCall(cfg, "GET", `${connectionPath(connectionId)}/nameservers`));
+    } catch (e) {
+      if (e instanceof CustomDomainError && e.status === 404) return null;
+      throw e;
+    }
   }
 
   /**
@@ -1262,12 +1265,12 @@ export class CustomDomain {
         "startNameserverMove needs the consent the end user agreed to, as { id, version }; the move was not started"
       );
     }
-    const res = await this.connectionCall(cfg, "POST", `${connectionPath(connectionId)}/nameservers:migrate`, {
-      consent: { id: consent.id, version: consent.version },
-      ...(cfg.copyReviewed ? { copy_reviewed: true } : {}),
-    });
-    if (!res.ok) throw await toError(res);
-    return nameserverMoveFrom(await res.json());
+    return nameserverMoveFrom(
+      await this.connectionCall(cfg, "POST", `${connectionPath(connectionId)}/nameservers:migrate`, {
+        consent: { id: consent.id, version: consent.version },
+        ...(cfg.copyReviewed ? { copy_reviewed: true } : {}),
+      })
+    );
   }
 
   /**
@@ -1295,14 +1298,14 @@ export class CustomDomain {
     const withTarget = typeof targetOrConfig !== "object" || targetOrConfig === null;
     const cfg = (withTarget ? maybeConfig : targetOrConfig) as ConnectionCallConfig;
     const target = withTarget ? targetOrConfig : undefined;
-    const res = await this.connectionCall(
-      cfg,
-      "POST",
-      `${connectionPath(connectionId)}/nameservers:rollback`,
-      target ? { rollback_target: target } : {}
+    return nameserverMoveFrom(
+      await this.connectionCall(
+        cfg,
+        "POST",
+        `${connectionPath(connectionId)}/nameservers:rollback`,
+        target ? { rollback_target: target } : {}
+      )
     );
-    if (!res.ok) throw await toError(res);
-    return nameserverMoveFrom(await res.json());
   }
 
   /**
@@ -1312,19 +1315,24 @@ export class CustomDomain {
    * Rejects with a `CustomDomainError` when the API refuses, a 404 for an unknown connection included.
    */
   async getConnection(connectionId: string, cfg: ConnectionCallConfig): Promise<Connection> {
-    const res = await this.connectionCall(cfg, "GET", connectionPath(connectionId));
-    if (!res.ok) throw await toError(res);
-    return connectionFrom(await res.json());
+    return connectionFrom(await this.connectionCall(cfg, "GET", connectionPath(connectionId)));
   }
 
-  /** One bearer-authorized call about a connection. A GET sends no body and no content type. */
-  private connectionCall(cfg: ConnectionCallConfig, method: "GET" | "POST", path: string, body?: unknown): Promise<Response> {
+  /**
+   * One bearer-authorized call about a connection, through the same transport as every other call: the
+   * version and SDK headers, a timeout, `signal`, and retries. Only a GET is sent again after a failure
+   * (a network error, a timeout, a 429 or a 5xx); a POST changes the move, so it is sent once.
+   */
+  private connectionCall(cfg: ConnectionCallConfig, method: "GET" | "POST", path: string, body?: unknown): Promise<any> {
     assertNoSecretKeyInBrowser(cfg.token);
-    const authorization = `Bearer ${cfg.token}`;
-    return fetch(`${cfg.apiBase || this.apiBase}${path}`, {
+    return sendJson({
+      url: `${cfg.apiBase || this.apiBase}${path}`,
       method,
-      headers: body === undefined ? { authorization } : { "content-type": "application/json", authorization },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      token: cfg.token,
+      body,
+      readOnly: method === "GET",
+      call: cfg,
+      defaults: this.clientOpts,
     });
   }
 

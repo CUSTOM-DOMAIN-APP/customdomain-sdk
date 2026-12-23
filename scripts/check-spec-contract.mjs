@@ -141,10 +141,11 @@ function readCalls(file) {
   const fetchSites = (src.match(/\bfetch\(/g) || []).length;
   // The SDK transport's one fetch sends whatever url sendJson was given; its callers are the read sites.
   const fetchHelper =
-    (src.match(/\bfetch\(`\$\{this\.base\}\$\{path\}`/g) || []).length + (src.match(/\bfetch\(args\.url,/g) || []).length +
-    (src.match(/\bfetch\(`\$\{cfg\.apiBase \|\| this\.apiBase\}\$\{path\}`/g) || []).length;
+    (src.match(/\bfetch\(`\$\{this\.base\}\$\{path\}`/g) || []).length + (src.match(/\bfetch\(args\.url,/g) || []).length;
   // sendJson's own definition is not a call site.
-  const sendSites = (src.match(/\bsendJson\(/g) || []).length - (src.match(/\bfunction sendJson\(/g) || []).length;
+  // connectionCall's own sendJson forwards a `path` variable; its callers are read above as connectionCall sites.
+  const sendHelper = (src.match(/\bsendJson\(\{\s*url:\s*`\$\{cfg\.apiBase \|\| this\.apiBase\}\$\{path\}`/g) || []).length;
+  const sendSites = (src.match(/\bsendJson\(/g) || []).length - (src.match(/\bfunction sendJson\(/g) || []).length - sendHelper;
   const unread = reqSites - reqRead - reqForwarded + (fetchSites - fetchRead - fetchHelper) + (sendSites - sendRead) + (connSites - connRead);
   return { calls, unread };
 }

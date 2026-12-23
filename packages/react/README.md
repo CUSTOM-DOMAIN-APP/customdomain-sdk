@@ -195,6 +195,8 @@ More on lasting API keys: [Secure sign-in](https://docs.customdomain.ai/docs/gui
 
 ## Nameserver moves
 
+Not available on the hosted service today.
+
 The three nameserver methods, `getNameserverMove`, `startNameserverMove` and `rollbackNameservers`,
 and `getConnection`, which reads a connection's `dnsHosting` (who runs the domain's DNS), are methods
 of the SDK instance, not of the hook: a call needs the end user's widget token, not a modal. Reach
