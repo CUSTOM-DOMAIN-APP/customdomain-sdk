@@ -90,6 +90,7 @@ Three items are not in 0.7.0 as it stands. Each needs an owner decision; once de
 
 ### Changed
 
+- **Both READMEs**: say that buying a domain (`purchaseDomain()`) is not available on the hosted service today. No code change.
 - **`customdomain-js`**: `RemovedResult` carries `removedCount`, `restoredCount` and `leftInPlaceCount`, which is what the
   widget sends today. The `removed`, `restored` and `leftInPlace` record lists are now optional and deprecated
   (the widget no longer sends them).
