@@ -135,3 +135,13 @@ test("package.json names only the global entries in sideEffects", () => {
   assert.ok(!pkg.sideEffects.some((f) => /dist\/index\./.test(f)));
   assert.ok(pkg.exports["./global"]);
 });
+
+test("global type declarations point at the main entry with a file extension", () => {
+  // Without the extension, TypeScript on moduleResolution nodenext cannot resolve
+  // dist/global.d.ts, so window.customdomain and the named exports lose their types.
+  for (const ext of ["d.ts", "d.cts"]) {
+    const dts = readFileSync(here(`../dist/global.${ext}`), "utf8");
+    assert.match(dts, /from "\.\/index\.js"/);
+    assert.doesNotMatch(dts, /from "\.\/index"/);
+  }
+});

@@ -141,7 +141,7 @@ export interface UseCustomdomainResult {
   removeDomain: (overrides?: Partial<OpenConfig>) => { close: () => void } | undefined;
   /** Close/tear down the modal. */
   close: () => void;
-  /** True once `window.customdomain` is available (client-side). */
+  /** True once the SDK is available in the browser (client-side). */
   ready: boolean;
 }
 

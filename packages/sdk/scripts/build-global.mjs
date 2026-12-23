@@ -17,7 +17,7 @@ for (const [format, ext] of [["esm", "js"], ["cjs", "cjs"]]) {
       {
         name: "share-main-build",
         setup(b) {
-          b.onResolve({ filter: /^\.\/index$/ }, () => ({ path: `./index.${ext}`, external: true }));
+          b.onResolve({ filter: /^\.\/index\.js$/ }, () => ({ path: `./index.${ext}`, external: true }));
         },
       },
     ],

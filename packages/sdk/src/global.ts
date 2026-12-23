@@ -6,7 +6,7 @@
  * This is the only module with import time side effects, so it is the only
  * entry named in `sideEffects` in package.json.
  */
-import { installGlobal } from "./index";
+import { installGlobal } from "./index.js";
 
-export * from "./index";
+export * from "./index.js";
 installGlobal({ entriCompat: true });
