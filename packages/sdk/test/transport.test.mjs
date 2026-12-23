@@ -265,3 +265,87 @@ test("the request id is kept when the error body is not JSON, and unset when the
   script = (_req, res) => json(res, 400, { code: "bad", title: "Bad" });
   await assert.rejects(client().checkRecords("acme.com", { token: "tok", dnsRecords }), (e) => e.requestId === undefined);
 });
+
+// The connection and nameserver methods ride the same transport as checkDomain: the headers, the timeout,
+// the signal and the retries all apply to them.
+const MOVE = { id: "mv_1", state: "active" };
+const CONSENT_ARG = { id: "nsm-consent", version: "1" };
+const nsCalls = {
+  getConnection: (c, extra = {}) => c.getConnection("conn_1", { token: "tok", ...extra }),
+  getNameserverMove: (c, extra = {}) => c.getNameserverMove("conn_1", { token: "tok", ...extra }),
+  startNameserverMove: (c, extra = {}) => c.startNameserverMove("conn_1", CONSENT_ARG, { token: "tok", ...extra }),
+  rollbackNameservers: (c, extra = {}) => c.rollbackNameservers("conn_1", { token: "tok", ...extra }),
+};
+const nsReads = ["getConnection", "getNameserverMove"];
+const nsWrites = ["startNameserverMove", "rollbackNameservers"];
+const nsBody = (name) => (name === "getConnection" ? { id: "conn_1", status: "live" } : MOVE);
+
+for (const name of Object.keys(nsCalls)) {
+  test(`${name} sends the API date and the SDK name and version`, async () => {
+    script = (_req, res) => json(res, 200, nsBody(name));
+    await nsCalls[name](client());
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].headers["customdomain-version"], API_VERSION);
+    assert.equal(seen[0].headers["x-customdomain-sdk"], SDK_CLIENT);
+    assert.equal(seen[0].headers.authorization, "Bearer tok");
+  });
+
+  test(`${name} fails with request_timeout when the server does not answer, and timeoutMs overrides the default`, async () => {
+    script = () => {}; // never answers
+    await assert.rejects(
+      nsCalls[name](client({ retries: 0 }), { timeoutMs: 30 }),
+      (e) => e instanceof CustomDomainError && e.code === "request_timeout"
+    );
+    await assert.rejects(
+      nsCalls[name](client({ retries: 0, timeoutMs: 30 })),
+      (e) => e instanceof CustomDomainError && e.code === "request_timeout"
+    );
+  });
+
+  test(`${name} honours an abort signal, before and during the call`, async () => {
+    script = (_req, res) => json(res, 200, nsBody(name));
+    const done = new AbortController();
+    done.abort(new Error("stop now"));
+    await assert.rejects(nsCalls[name](client(), { signal: done.signal }), /stop now/);
+    assert.equal(seen.length, 0, "a call with an already aborted signal reached the server");
+
+    script = () => {}; // never answers
+    const later = new AbortController();
+    setTimeout(() => later.abort(new Error("changed my mind")), 20);
+    await assert.rejects(nsCalls[name](client(), { signal: later.signal }), /changed my mind/);
+    assert.equal(seen.length, 1, "an aborted call was sent again");
+  });
+}
+
+for (const name of nsReads) {
+  test(`${name} is sent again after a 503, and retries: 0 turns that off`, async () => {
+    script = (_req, res, n) => (n < 3 ? json(res, 503, { code: "service_unavailable", title: "busy" }) : json(res, 200, nsBody(name)));
+    await nsCalls[name](client());
+    assert.equal(seen.length, 3);
+
+    seen = [];
+    script = (_req, res) => json(res, 503, { code: "service_unavailable", title: "busy" });
+    await assert.rejects(nsCalls[name](client(), { retries: 0 }), (e) => e.code === "service_unavailable" && e.status === 503);
+    assert.equal(seen.length, 1);
+  });
+}
+
+test("getNameserverMove still resolves null for a 404 and does not send it again", async () => {
+  script = (_req, res) => json(res, 404, { code: "not_found", title: "no move" });
+  assert.equal(await nsCalls.getNameserverMove(client()), null);
+  assert.equal(seen.length, 1);
+});
+
+for (const name of nsWrites) {
+  test(`${name} is sent once: a 503 is not retried`, async () => {
+    script = (_req, res) => json(res, 503, { code: "service_unavailable", title: "busy" });
+    await assert.rejects(nsCalls[name](client()), (e) => e.code === "service_unavailable" && e.status === 503);
+    assert.equal(seen.length, 1);
+  });
+
+  test(`${name} is not sent again after a timeout`, async () => {
+    script = () => {}; // never answers
+    await assert.rejects(nsCalls[name](client(), { timeoutMs: 30 }), (e) => e.code === "request_timeout");
+    assert.equal(seen.length, 1);
+  });
+}
