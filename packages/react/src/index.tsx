@@ -177,9 +177,11 @@ const WRAPPER_ONLY_KEYS = [
 /** Resolve the SDK instance, or null during SSR. */
 function getSdk(): CustomDomain | null {
   if (typeof window === "undefined") return null;
-  // Importing the package no longer registers `window.customdomain` (opt in with
-  // installGlobal()); use it when present, else the imported singleton, which is
-  // the identical object.
+  // Importing the package does not register `window.customdomain` (opt in with
+  // installGlobal() or `import "customdomain-js/global"`). Use the global when
+  // present, else the imported singleton. For npm users both are the same object,
+  // because the global entry shares the main build. A script tag global is a
+  // separate instance with its own CustomDomainError class.
   return window.customdomain ?? sdkSingleton;
 }
 

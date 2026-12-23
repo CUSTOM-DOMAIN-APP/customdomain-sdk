@@ -77,8 +77,13 @@ installGlobal(); // window.customdomain, then a customdomain:ready event
 installGlobal({ entriCompat: true }); // also window.entri and the onEntri* event aliases
 ```
 
-Or import the entry that does both for you: `import "customdomain-js/global";`. The script tag
-build behaves the same way, so script tag users change nothing.
+Or import the entry that does both for you: `import "customdomain-js/global";`. It shares the main
+build, so `window.customdomain` and the `customdomain` and `CustomDomainError` you import from
+`customdomain-js` are the same objects. A script tag build is a separate instance with its own classes.
+
+The script tag build sets both globals as it loads. In every path (script tag, `customdomain-js/global`,
+`installGlobal({ entriCompat: true })`), an existing `window.entri` is left alone: the shim is not installed
+over it, and `entri:ready` and the `onSuccess` alias are not sent. `window.customdomain` is still set.
 
 | Method | Purpose |
 |---|---|

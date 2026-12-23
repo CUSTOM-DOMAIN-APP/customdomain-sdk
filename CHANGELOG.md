@@ -74,7 +74,12 @@ New options, new callbacks, a new Node entry point for webhooks and a new error 
   (sets `window.customdomain` and `window.entri`), or call `installGlobal()` from `customdomain-js`
   (`window.customdomain` only) or `installGlobal({ entriCompat: true })` (both). `installEntriCompat` is now
   exported from the main entry, and `package.json` gains a `sideEffects` field naming only the global entries.
-  The script tag build (`customdomain-sdk.js`) is unchanged and still sets both globals.
+  `customdomain-js/global` shares the main build, so `window.customdomain` and the `customdomain` and
+  `CustomDomainError` you import from `customdomain-js` are the same objects.
+  The script tag build (`customdomain-sdk.js`) still sets both globals, with one difference: an existing
+  `window.entri` is now left alone. When one is already there, the shim is not installed, and `entri:ready` and
+  the `onSuccess` alias are not sent. The same applies to the opt in paths (`installGlobal({ entriCompat: true })`
+  and `customdomain-js/global`). `window.customdomain` is still set.
   `@customdomain/react` is unaffected: it falls back to the imported instance when the global is absent.
 - **`customdomain-js`**: `RemovedResult` carries `removedCount`, `restoredCount` and `leftInPlaceCount`, which is what the
   widget sends today. The `removed`, `restored` and `leftInPlace` record lists are now optional and deprecated

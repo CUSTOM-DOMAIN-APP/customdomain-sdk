@@ -62,10 +62,44 @@ test("installGlobal() is a no-op without a window", async () => {
   assert.equal(mod.installGlobal(), undefined);
 });
 
-test("the customdomain-js/global entry installs both globals", async () => {
-  await import(here("../dist/global.js").href + "?global-entry");
-  assert.ok(win.customdomain);
+test("the customdomain-js/global entry installs both globals and shares the main entry's instance (ESM)", async () => {
+  const globalMod = await import(here("../dist/global.js").href + "?global-entry");
+  const main = await import(here("../dist/index.js").href);
+  assert.equal(win.customdomain, main.customdomain, "window.customdomain is the exported singleton");
+  assert.equal(globalMod.customdomain, main.customdomain);
+  assert.equal(globalMod.CustomDomainError, main.CustomDomainError, "one error class");
   assert.equal(typeof win.entri.showEntri, "function");
+  assert.equal(readyEvents.length, 1);
+  main.installGlobal();
+  main.installGlobal({ entriCompat: true });
+  assert.equal(readyEvents.length, 1, "a later installGlobal() does not fire ready again");
+  assert.equal(win.customdomain, main.customdomain);
+});
+
+test("the customdomain-js/global entry shares the main entry's instance (CJS)", () => {
+  const globalCjs = require("../dist/global.cjs");
+  const main = require("../dist/index.cjs");
+  assert.equal(win.customdomain, main.customdomain, "window.customdomain is the exported singleton");
+  assert.equal(globalCjs.customdomain, main.customdomain);
+  assert.equal(globalCjs.CustomDomainError, main.CustomDomainError, "one error class");
+  assert.equal(typeof win.entri.showEntri, "function");
+  assert.equal(readyEvents.length, 1);
+  main.installGlobal();
+  assert.equal(readyEvents.length, 1, "a later installGlobal() does not fire ready again");
+});
+
+test("an existing window.entri is left alone by installGlobal({ entriCompat: true })", async () => {
+  const mine = { showEntri() {} };
+  win.entri = mine;
+  const entriEvents = [];
+  win.addEventListener("entri:ready", () => entriEvents.push("entri:ready"));
+  win.addEventListener("onSuccess", () => entriEvents.push("onSuccess"));
+  const mod = await import(here("../dist/index.js").href + "?existing-entri");
+  mod.installGlobal({ entriCompat: true });
+  assert.equal(win.entri, mine, "window.entri is not replaced");
+  assert.equal(win.customdomain, mod.customdomain, "window.customdomain is still installed");
+  win.dispatchEvent(new CustomEvent("customdomain:success", { detail: {} }));
+  assert.deepEqual(entriEvents, [], "no entri:ready and no onSuccess alias");
 });
 
 test("the script tag bundle still sets window.customdomain and window.entri", () => {
@@ -77,6 +111,21 @@ test("the script tag bundle still sets window.customdomain and window.entri", ()
   assert.equal(typeof sandboxWindow.customdomain.open, "function");
   assert.equal(typeof sandboxWindow.entri.showEntri, "function");
   assert.equal(ready.length, 1);
+});
+
+test("the script tag bundle leaves an existing window.entri alone", () => {
+  const sandboxWindow = new EventTarget();
+  const mine = { showEntri() {} };
+  sandboxWindow.entri = mine;
+  const seen = [];
+  sandboxWindow.addEventListener("entri:ready", () => seen.push("entri:ready"));
+  sandboxWindow.addEventListener("onSuccess", () => seen.push("onSuccess"));
+  const code = readFileSync(here("../dist/customdomain-sdk.js"), "utf8");
+  vm.runInNewContext(code, { window: sandboxWindow, CustomEvent, console });
+  assert.equal(sandboxWindow.entri, mine, "window.entri is not replaced");
+  assert.equal(typeof sandboxWindow.customdomain.open, "function");
+  sandboxWindow.dispatchEvent(new CustomEvent("customdomain:success", { detail: {} }));
+  assert.deepEqual(seen, [], "no entri:ready and no onSuccess alias");
 });
 
 test("package.json names only the global entries in sideEffects", () => {
