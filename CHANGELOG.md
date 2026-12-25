@@ -45,7 +45,7 @@ Nothing yet.
 
 ## [0.7.0]
 
-Minor release: new options, new callbacks, a new Node entry point for webhooks, a new server package (`@customdomain/node`) and a new error class on the existing calls, no removed or renamed API. Behaviour changes callers should read first: the default 30 second timeout and two retries, exact record matching in `checkRecords`, and the secret key refusal in a browser. The date is added when the `v0.7.0` tag is pushed, in the same commit as the tag. Until then this section is not on npm, although the sentence near the top of this file says every version below is. Nothing in it has been published yet.
+Minor release: new options, new callbacks, a new Node entry point for webhooks, a new server package (`@customdomain/node`) and a new error class on the existing calls, no removed or renamed API. Behaviour changes callers should read first: the default 30 second timeout and two retries, exact record matching in `checkRecords` (an MX record is matched by its priority and host together), the secret key refusal in a browser, and a type change that can stop strict TypeScript code compiling: `RemovedResult.removed`, `restored` and `leftInPlace` are now optional (see Changed), so code that reads `detail.removed.length` fails to compile and, if the widget leaves the list out, fails at run time. The date is added when the `v0.7.0` tag is pushed, in the same commit as the tag. Until then this section is not on npm, although the sentence near the top of this file says every version below is. Nothing in it has been published yet.
 
 ### Not in 0.7.0
 
@@ -87,9 +87,11 @@ Minor release: new options, new callbacks, a new Node entry point for webhooks, 
 ### Changed
 
 - **Both READMEs**: say that buying a domain (`purchaseDomain()`) is not available on the hosted service today. No code change.
-- **`customdomain-js`**: `RemovedResult` carries `removedCount`, `restoredCount` and `leftInPlaceCount`, which is what the
-  widget sends today. The `removed`, `restored` and `leftInPlace` record lists are now optional and deprecated
-  (the widget no longer sends them).
+- **`customdomain-js`**: **a compile break for strict TypeScript code.** `RemovedResult` carries `removedCount`, `restoredCount`
+  and `leftInPlaceCount`, which is what the widget sends today. The `removed`, `restored` and `leftInPlace` record lists are
+  now optional and deprecated (the widget no longer sends them). Code written against 0.6.1 that reads
+  `detail.removed.length` or `detail.restored.length` stops compiling with "possibly undefined" (TS18048), and at run time
+  it throws when the list is absent. Read the counts instead: `detail.removedCount`, `restoredCount`, `leftInPlaceCount`.
 - **`customdomain-js`**: every call to the API now sends `CustomDomain-Version` with the date this release was built
   against. `new CustomDomain({ apiVersion: null })` sends none.
 - **`customdomain-js`**: every call also sends `X-CustomDomain-SDK: customdomain-js/<version>`, so the API can tell
@@ -99,12 +101,12 @@ Minor release: new options, new callbacks, a new Node entry point for webhooks, 
   jitter before the error is thrown, honouring `Retry-After` (waits over 30 seconds are not slept). A call that changes
   something is retried only with an `Idempotency-Key`; the same key is sent on each retry.
 - **`customdomain-js`**: each attempt now times out after 30 seconds (`timeoutMs: 0` turns it off).
-- **`customdomain-js`**: `checkRecords` compares exact normalized values. An observed record whose value merely contained the expected one used to count as a match; it no longer does. Host names compare lower case with the trailing dot removed, and TXT values ignore surrounding quotes, quoted chunk boundaries and runs of whitespace (TXT keeps its case).
+- **`customdomain-js`**: `checkRecords` compares exact normalized values. An observed record whose value merely contained the expected one used to count as a match; it no longer does. Host names compare lower case with the trailing dot removed, and TXT values ignore surrounding quotes, quoted chunk boundaries and runs of whitespace (TXT keeps its case). An MX record is matched by its priority and host together: a record written as `{ type: "MX", value: "mail.example.com", priority: 10 }` matches the API's `10 mail.example.com`, and one written with no priority matches on the host alone.
 - **`customdomain-js`**: in a browser, `checkDomain`, `checkRecords`, `open` (and so `purchaseDomain` and `removeDomain`), `loadSharedFlow` and a `getToken` answer now refuse a secret key (`cd_live_`, `cd_test_`, or the older `sk_` prefixes) with a `CustomDomainError` of code `secret_key_in_browser`, before any network call or frame. Mint a widget token on your server instead. Server side use is unchanged.
 
 ### Repository
 
-- CI checks every API call the SDK makes against the API spec (`node scripts/check-spec-contract.mjs`, or `--spec <file.json>` for the live `/v1/openapi.json`).
+- CI checks every API call the SDK makes against the pinned API spec, the published `/v1/openapi.json` saved as `spec/openapi-v1.json` (`node scripts/check-spec-contract.mjs`, or `--spec <file.json>` for another copy). `@customdomain/node` is generated from the same file, so it has a method for each public operation in the published API and none for the operator only routes.
 - The old copy of the widget source under `packages/widget` is removed. It was private, never published, and months behind the hosted widget, which is built in the product repository. `packages/widget/README.md` points there, and the widget's message list stays pinned at `packages/sdk/protocol/protocol.json`.
 - `protocol/protocol.json` is the widget's current list at protocol version 2 (the version handshake on `ready` and `init`), and `init` sends `protocol: 2`. A widget that speaks 1 reads it as 1, so nothing changes for a page on the hosted widget today.
 

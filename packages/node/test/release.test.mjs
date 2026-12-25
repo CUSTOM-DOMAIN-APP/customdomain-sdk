@@ -86,10 +86,13 @@ test("packages/node/README.md documents install, the client, the server helpers 
 
 test("CHANGELOG.md and the root README name the package", () => {
   const c = read("CHANGELOG.md");
-  const unreleased = c.slice(c.indexOf("## [Unreleased]"), c.indexOf("## [0.7.0]"));
-  assert.match(unreleased, /@customdomain\/node/);
-  assert.match(unreleased, /0\.1\.0/);
-  assert.doesNotMatch(unreleased, DASH);
+  const start = c.indexOf("## [0.7.0]");
+  const end = c.indexOf("\n## [", start + 1);
+  assert.ok(start >= 0 && end > start, "CHANGELOG.md has a [0.7.0] section");
+  const section = c.slice(start, end);
+  assert.match(section, /@customdomain\/node/);
+  assert.match(section, /0\.1\.0/);
+  assert.doesNotMatch(section, DASH);
   const r = read("README.md");
   assert.match(r, /packages\/node\//);
   assert.match(r, /packages\/node\/README\.md/);
