@@ -46,6 +46,6 @@ verification and ACME certificate issuance happen server side.
 ## Optional
 
 - [Repository](https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk): source, CI
-  (`.github/workflows/ci.yml`), and the provenance-signed release workflow
+  (`.github/workflows/ci.yml`), and the release workflow
   (`.github/workflows/release.yml`) for all three packages.
 - [License](LICENSE): Apache-2.0.
