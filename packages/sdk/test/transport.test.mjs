@@ -53,7 +53,7 @@ test("every call sends the API date header, on both public methods and on retrie
   assert.match(API_VERSION, /^\d{4}-\d{2}-\d{2}$/);
 });
 
-// VR12 contract: a request from this SDK carries both the API date and the SDK's own name and version.
+// Contract: a request from this SDK carries both the API date and the SDK's own name and version.
 test("every call sends the API date and the SDK name and version together", async () => {
   script = (req, res) => json(res, 200, req.url.includes("monitor") ? { domain: "acme.com", drift: false, records: [] } : CHECK_OK);
   const c = client();

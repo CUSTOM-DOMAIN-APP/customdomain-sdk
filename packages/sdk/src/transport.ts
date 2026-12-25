@@ -1,7 +1,7 @@
 /**
  * The HTTP core of customdomain-js: one function every SDK call to the API goes through.
  *
- * It adds the API date header, the SDK's own name and version (VR12), a per call timeout, an abort signal, retries with backoff and jitter
+ * It adds the API date header, the SDK's own name and version, a per call timeout, an abort signal, retries with backoff and jitter
  * (honouring Retry-After), an Idempotency-Key that stays the same across retries, and the request id
  * on a thrown error. It also holds `CustomDomainError`, which index.ts re-exports.
  * Keep it free of DOM and of imports from index.ts so it stays small and testable on its own.
