@@ -596,7 +596,7 @@ test("open() without askEndUserEmail leaves it undefined: the application's sett
   sdk.close();
 });
 
-// EN73: SDK correctness.
+// SDK correctness.
 
 /** A fetch stand-in answering one monitor:check with the given observed values for one record. */
 function monitorFetch(observed) {
@@ -648,6 +648,29 @@ test("checkRecords: host names compare lower case with the trailing dot removed"
     dnsRecords: [{ type: "CNAME", host: "www.example.com", value: "customdomain.test" }],
   });
   assert.equal(longer.records[0].ok, false);
+});
+
+test("checkRecords: an MX record written with a separate priority matches the API's '<priority> <host>' value", async () => {
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ domain: "example.com", drift: false, records: [{ subdomain: "", type: "MX", observed: ["10 Mail.Example.com."] }] }),
+  });
+  const sdk = new CustomDomain();
+  const check = async (rec) =>
+    (await sdk.checkRecords("example.com", { token: "tok", dnsRecords: [{ type: "MX", host: "example.com", ...rec }] })).records[0];
+  const ok = await check({ value: "mail.example.com", priority: 10 });
+  assert.equal(ok.ok, true);
+  assert.equal((await check({ value: "10 mail.example.com" })).ok, true, "a value that carries its priority still matches");
+  assert.equal((await check({ value: "mail.example.com" })).ok, true, "no priority given: the host alone matches");
+  assert.equal((await check({ value: "mail.example.com", priority: 20 })).ok, false, "a different priority is not the record");
+  assert.equal((await check({ value: "other.example.com", priority: 10 })).ok, false, "a different host is not the record");
+  const r = await sdk.checkRecords("example.com", {
+    token: "tok",
+    dnsRecords: [{ type: "MX", host: "example.com", value: "mail.example.com", priority: 10 }],
+  });
+  assert.equal(r.inSync, true);
+  assert.equal(r.records[0].ok, true, "ok and inSync agree");
 });
 
 test("an HTTP 428 becomes a ChallengeRequiredError carrying the challenge", async () => {

@@ -721,6 +721,28 @@ function normalizeRecordValue(type: string, value: unknown): string {
   v = v.replace(/\.+$/, "");
   return v;
 }
+
+/**
+ * The value an MX record is compared by. The API reports an MX value as "<priority> <host>",
+ * while a DNSRecord keeps the priority in its own field, so the two are joined here. A value
+ * that already starts with its priority is left alone. With no priority anywhere the bare host
+ * is returned and `mxHostOnly` makes the comparison ignore the observed priority.
+ */
+function expectedRecordValue(r: DNSRecord): string {
+  if (r.type.toUpperCase() !== "MX") return r.value;
+  if (/^\s*\d+\s+\S/.test(r.value)) return r.value;
+  return typeof r.priority === "number" ? `${r.priority} ${r.value}` : r.value;
+}
+
+/** True when an MX comparison value has no priority in front of the host. */
+function mxHostOnly(type: string, value: string): boolean {
+  return type.toUpperCase() === "MX" && !/^\s*\d+\s+\S/.test(value);
+}
+
+/** An observed MX value without its leading priority. */
+function stripMxPriority(value: string): string {
+  return value.replace(/^\s*\d+\s+/, "");
+}
 const DEFAULT_WIDGET = "https://app.customdomain.ai";
 /** Spec §1.7 sandbox: popups must escape so provider OAuth can open. */
 const DEFAULT_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox";
@@ -906,6 +928,8 @@ export class CustomDomain {
       type: r.type,
       values: [r.value],
     }));
+    // What each record is compared by (an MX value carries its priority); the request itself is unchanged.
+    const wanted = (cfg.dnsRecords || []).map(expectedRecordValue);
     const r = await sendJson({
       url: `${cfg.apiBase || this.apiBase}/v1/monitor:check`,
       method: "POST",
@@ -926,15 +950,16 @@ export class CustomDomain {
       Array.isArray(r.observed) ? r.observed : [];
     const emitted: Array<{ subdomain?: string; type?: string; observed?: string[]; values?: string[] }> =
       Array.isArray(r.records) ? r.records : legacy;
-    const records = baseline.map((b) => {
+    const records = baseline.map((b, i) => {
       const o = emitted.find(
         (x) => (x.subdomain || "") === b.subdomain && (x.type || "").toUpperCase() === b.type.toUpperCase()
       );
       const values = o?.observed || o?.values || [];
       // Exact match on normalized values. A value that merely CONTAINS the expected one
       // (a longer TXT, a different host that ends the same) is not the record.
-      const seen = values.map((got) => normalizeRecordValue(b.type, got));
-      const ok = b.values.every((v) => seen.includes(normalizeRecordValue(b.type, v)));
+      const hostOnly = mxHostOnly(b.type, wanted[i]);
+      const seen = values.map((got) => normalizeRecordValue(b.type, hostOnly ? stripMxPriority(got) : got));
+      const ok = seen.includes(normalizeRecordValue(b.type, wanted[i]));
       return { host: b.subdomain || "@", type: b.type, ok, observed: values };
     });
     // `drift` is a BOOLEAN here and is always present, so it must be tested for
