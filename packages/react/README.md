@@ -102,7 +102,7 @@ Each maps to a native `customdomain:*` window event:
 | `onDocClick` | `customdomain:doc-click` | event detail |
 | `onRequestClose` | `customdomain:request-close` | event detail |
 | `onShared` | `customdomain:shared` | event detail |
-| `onPurchase` | `customdomain:purchase` | `PurchaseInitiated` |
+| `onPurchase` | `customdomain:purchase` | `PurchaseInitiated`. Buying is not available on the hosted service today. |
 | `onRemoved` | `customdomain:removed` | `RemovedResult` |
 
 Every other prop is passed straight to the SDK's `OpenConfig`, including `domain`, `whiteLabel`,
