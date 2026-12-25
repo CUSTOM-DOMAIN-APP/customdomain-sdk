@@ -340,8 +340,8 @@ CI runs all three on every pull request. The tests load the built `dist/index.js
 product repository, not here.
 
 A fourth check, `pnpm check:spec`, also runs in CI: every HTTP call the SDK makes must be an operation in
-the pinned API spec (`spec/openapi-v1.yaml`; see `spec/README.md` to refresh it), and every public operation in the
-pinned spec copy (`spec/openapi-v1.json`) must have a typed method in `@customdomain/node`. The widget's own calls are
+the pinned API spec (`spec/openapi-v1.json`; see `spec/README.md` to refresh it), and every public operation in the
+pinned spec copy must have a typed method in `@customdomain/node`. The widget's own calls are
 checked in the product repository.
 
 ## Versioning and release

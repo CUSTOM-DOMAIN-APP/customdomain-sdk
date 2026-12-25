@@ -1,7 +1,7 @@
 # Pinned API spec
 
-`openapi-v1.yaml` is a copy of the published CustomDomain™ public API contract (`/v1`), the same
-document the API reference at docs.customdomain.ai is built from. CI reads it to check that every
+`openapi-v1.json` is a copy of the published CustomDomain™ public API contract (`/v1`), the document the API serves at
+`https://api.customdomain.ai/v1/openapi.json`. CI reads it to check that every
 HTTP call the SDK makes is an operation the API describes
 (`scripts/check-spec-contract.mjs`, run by the `spec-contract` job in `ci.yml`); the widget's own calls are checked in
 the product repository. It is a pinned copy
@@ -9,12 +9,12 @@ on purpose: the check needs no network access and never depends on another repos
 
 ## Refreshing it
 
-When the API gains or renames a route the SDK now calls, replace the file with the current published
-spec and run the check:
+When the API gains or renames a route the SDK now calls, save the current published spec, regenerate the
+`@customdomain/node` methods from it and run the checks:
 
 ```sh
-cp /path/to/openapi-v1.yaml spec/openapi-v1.yaml
-node scripts/check-spec-contract.mjs
+node scripts/gen-node.mjs --refresh
+pnpm check:spec
 ```
 
 Review the diff like any other change. The spec is additive-only within `/v1`, so a refresh should

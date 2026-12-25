@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 // Contract check: every HTTP call the SDK makes must exist in the
-// published OpenAPI spec (spec/openapi-v1.yaml, a pinned copy; see spec/README.md).
+// published OpenAPI spec (spec/openapi-v1.json, a pinned copy; see spec/README.md).
 //
 // It reads packages/sdk/src, lists each method and path
 // the code calls, and fails when one is not an operation in the spec. No network
-// and no dependencies: the spec is block-style YAML, so paths and methods are
-// read by indentation.
+// and no dependencies: the spec is JSON, so paths and methods are read from its `paths`.
 //
 // It also fails when the reader itself goes blind: a fetch call it cannot turn
 // into a method and path, or an allowlist entry that is no longer needed.
@@ -21,7 +20,7 @@ const SOURCE_DIRS = ["packages/sdk/src"];
 // The pinned copy by default; `--spec <file.json>` checks against another copy, such as the
 // live https://api.customdomain.ai/v1/openapi.json saved to a file.
 const specArg = process.argv.indexOf("--spec");
-const SPEC = specArg > 0 && process.argv[specArg + 1] ? process.argv[specArg + 1] : "spec/openapi-v1.yaml";
+const SPEC = specArg > 0 && process.argv[specArg + 1] ? process.argv[specArg + 1] : "spec/openapi-v1.json";
 const METHODS = ["get", "put", "post", "delete", "patch", "options", "head"];
 
 // Calls the code makes that the public spec deliberately does not list. Each
