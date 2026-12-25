@@ -12,9 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 `0.x`, so a minor bump may still carry a breaking type change; those are called out under
 **Removed** or **Changed**.
 
-Every version below is on npm with a provenance attestation from this repo's `release.yml`, has a
-`vX.Y.Z` tag here, and has a [GitHub release](https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/releases)
-whose notes are the entry for that version.
+Every version below is on npm, has a `vX.Y.Z` tag here, and has a [GitHub release](https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/releases)
+whose notes are the entry for that version. Versions published by this repo's `release.yml` carry an npm provenance
+attestation. 0.6.1, 0.7.0 and `@customdomain/node` 0.1.0 were published by hand and carry none; `scripts/verify-release.sh`
+checks their files against the source.
 
 ## The two repositories
 
@@ -59,7 +60,7 @@ Minor release: new options, new callbacks, a new Node entry point for webhooks, 
   every POST, which makes a retry safe only where the workspace has idempotency switched on (otherwise the API ignores it; pass `maxRetries: 0` for a write that must not repeat); typed errors with the request id; `paginate` and `listAllConnections` (a repeated cursor stops with
   `cursor_loop`); `mintToken`; `verifySignature` and `parseWebhook` over the same check as `customdomain-js/webhooks`.
   It has its own version and its own README, and is not part of the lockstep pair.
-- **Release:** `release.yml` publishes `@customdomain/node` after the build with `--provenance`. A manual run is a dry
+- **Release:** `release.yml` can publish `@customdomain/node` after the build with `--provenance` (0.1.0 itself was published by hand, without it). A manual run is a dry
   run by default, a version already on npm is skipped, and `scripts/verify-release.sh` checks the package on the
   live registry (`VERIFY_NODE=1`) when the run published it.
 - **CI:** the `spec-contract` job and `pnpm check:spec` also run `.ci/spec-coverage.mjs`, which fails when a public
