@@ -42,7 +42,7 @@
     "src"
   ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.json --emitDeclarationOnly && cp dist/index.d.ts dist/index.d.cts && esbuild src/index.ts --bundle --format=esm --platform=node --target=node18 --external:customdomain-js --sourcemap --outfile=dist/index.js && esbuild src/index.ts --bundle --format=cjs --platform=node --target=node18 --external:customdomain-js --sourcemap --outfile=dist/index.cjs",
+    "build": "rm -rf dist && tsc -p tsconfig.json --emitDeclarationOnly && node ../../scripts/write-cts-types.mjs && esbuild src/index.ts --bundle --format=esm --platform=node --target=node18 --external:customdomain-js --sourcemap --outfile=dist/index.js && esbuild src/index.ts --bundle --format=cjs --platform=node --target=node18 --external:customdomain-js --sourcemap --outfile=dist/index.cjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json",
     "test": "node --test test/*.test.mjs",
     "generate": "node ../../scripts/gen-node.mjs"

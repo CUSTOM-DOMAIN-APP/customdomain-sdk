@@ -347,11 +347,9 @@ Every call to the API accepts these, next to `token`. Set the first three as def
 | `apiVersion` (client only) | The API date sent as `CustomDomain-Version` on every call. Default: the date this release was built against; `null` sends none. |
 | `sdkHeader` (client only) | Send `X-CustomDomain-SDK` with this SDK's version on every call. Default `true`; `false` sends none. |
 
-A call that changes something is retried only when it carries an `Idempotency-Key`; the SDK
-generates one for the calls that accept it. The key makes a retry safe only where your workspace has
-idempotency switched on; elsewhere the API ignores it, so pass `retries: 0` for a call that must not
-repeat. `checkDomain` and `checkRecords` only read, so they
-retry without one.
+`checkDomain` and `checkRecords` are the only API calls this package makes itself, and both only read,
+so a retry never repeats a change. Calls that change something are in the server package,
+`@customdomain/node`; its readme says when a retry of those is safe.
 
 ```ts
 import { customdomain, CustomDomainError } from "customdomain-js";

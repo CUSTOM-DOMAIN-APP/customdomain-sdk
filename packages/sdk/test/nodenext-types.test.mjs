@@ -13,9 +13,9 @@ import { fileURLToPath } from "node:url";
 const pkg = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
 
-for (const kind of ["mts", "cts"]) test(`a nodenext .${kind} file gets the package's types`, () => {
-  const run = spawnSync(process.execPath, [tsc, "--noEmit", "--strict", "--types", "node", "--lib", "es2022,dom", "--target", "es2022", "--module", "nodenext",
-    "--moduleResolution", "nodenext", join(pkg, "test/fixtures/nodenext/consumer." + kind)], { cwd: pkg, encoding: "utf8" });
+for (const mode of ["nodenext", "node16"]) for (const kind of ["mts", "cts"]) test(`a ${mode} .${kind} file gets the package's types`, () => {
+  const run = spawnSync(process.execPath, [tsc, "--noEmit", "--strict", "--types", "node", "--lib", "es2022,dom", "--target", "es2022", "--module", mode,
+    "--moduleResolution", mode, join(pkg, "test/fixtures/nodenext/consumer." + kind)], { cwd: pkg, encoding: "utf8" });
   assert.equal(run.status, 0, run.stdout + run.stderr);
 });
 
@@ -25,7 +25,7 @@ for (const name of ["sdk", "react", "node"]) {
     const bad = [];
     for (const file of readdirSync(dist, { recursive: true }).map(String).filter((f) => /\.d\.c?ts$/.test(f))) {
       for (const m of readFileSync(join(dist, file), "utf8").matchAll(/(?:from|import\()\s*["'](\.{1,2}\/[^"']+)["']/g)) {
-        if (!/\.c?js$/.test(m[1])) bad.push(`${file}: ${m[1]}`);
+        if (!m[1].endsWith(file.endsWith(".d.cts") ? ".cjs" : ".js")) bad.push(`${file}: ${m[1]}`);
       }
     }
     assert.deepEqual(bad, []);
