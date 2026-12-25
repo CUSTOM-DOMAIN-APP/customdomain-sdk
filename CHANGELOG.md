@@ -55,8 +55,8 @@ Minor release: new options, new callbacks, a new Node entry point for webhooks, 
 ### Added
 
 - **`@customdomain/node` 0.1.0** (new package, `packages/node`): the server SDK for Node. A typed method for every
-  public API operation, generated from the pinned spec; retries that honour `Retry-After`; an `Idempotency-Key` on
-  every POST; typed errors with the request id; `paginate` and `listAllConnections` (a repeated cursor stops with
+  public API operation, generated from the pinned spec; retries that honour `Retry-After` (up to two, so a call can be sent three times); an `Idempotency-Key` header on
+  every POST, which makes a retry safe only where the workspace has idempotency switched on (otherwise the API ignores it; pass `maxRetries: 0` for a write that must not repeat); typed errors with the request id; `paginate` and `listAllConnections` (a repeated cursor stops with
   `cursor_loop`); `mintToken`; `verifySignature` and `parseWebhook` over the same check as `customdomain-js/webhooks`.
   It has its own version and its own README, and is not part of the lockstep pair.
 - **Release:** `release.yml` publishes `@customdomain/node` after the build with `--provenance`. A manual run is a dry
@@ -92,6 +92,8 @@ Minor release: new options, new callbacks, a new Node entry point for webhooks, 
   now optional and deprecated (the widget no longer sends them). Code written against 0.6.1 that reads
   `detail.removed.length` or `detail.restored.length` stops compiling with "possibly undefined" (TS18048), and at run time
   it throws when the list is absent. Read the counts instead: `detail.removedCount`, `restoredCount`, `leftInPlaceCount`.
+  Code that builds a `RemovedResult` (a mock, a test fixture, a stub of the widget) breaks too: an object without the three
+  count fields no longer compiles (TS2345). Add `removedCount`, `restoredCount` and `leftInPlaceCount` to it.
 - **`customdomain-js`**: every call to the API now sends `CustomDomain-Version` with the date this release was built
   against. `new CustomDomain({ apiVersion: null })` sends none.
 - **`customdomain-js`**: every call also sends `X-CustomDomain-SDK: customdomain-js/<version>`, so the API can tell
@@ -101,7 +103,7 @@ Minor release: new options, new callbacks, a new Node entry point for webhooks, 
   jitter before the error is thrown, honouring `Retry-After` (waits over 30 seconds are not slept). A call that changes
   something is retried only with an `Idempotency-Key`; the same key is sent on each retry.
 - **`customdomain-js`**: each attempt now times out after 30 seconds (`timeoutMs: 0` turns it off).
-- **`customdomain-js`**: `checkRecords` compares exact normalized values. An observed record whose value merely contained the expected one used to count as a match; it no longer does. Host names compare lower case with the trailing dot removed, and TXT values ignore surrounding quotes, quoted chunk boundaries and runs of whitespace (TXT keeps its case). An MX record is matched by its priority and host together: a record written as `{ type: "MX", value: "mail.example.com", priority: 10 }` matches the API's `10 mail.example.com`, and one written with no priority matches on the host alone.
+- **`customdomain-js`**: `checkRecords` compares exact normalized values. An observed record whose value merely contained the expected one used to count as a match; it no longer does. Host names compare lower case with the trailing dot removed, and TXT values ignore surrounding quotes, quoted chunk boundaries and runs of whitespace (TXT keeps its case). An MX record is matched by its priority and host together: a record written as `{ type: "MX", value: "mail.example.com", priority: 10 }` matches the API's `10 mail.example.com`, and one written with no priority matches on the host alone. Two other record types change with the exact rule. An `SPFM` record whose `include:` sits inside a longer merged SPF value used to count as a match and now does not, and a `REDIR301` target that differs only by a trailing slash (`https://example.com` against `https://example.com/`) used to match and now does not. For both, check the whole merged TXT value, or the redirect target exactly as the API reports it.
 - **`customdomain-js`**: in a browser, `checkDomain`, `checkRecords`, `open` (and so `purchaseDomain` and `removeDomain`), `loadSharedFlow` and a `getToken` answer now refuse a secret key (`cd_live_`, `cd_test_`, or the older `sk_` prefixes) with a `CustomDomainError` of code `secret_key_in_browser`, before any network call or frame. Mint a widget token on your server instead. Server side use is unchanged.
 
 ### Repository

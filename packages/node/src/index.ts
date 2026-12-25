@@ -2,7 +2,7 @@
  * @customdomain/node: the CustomDomain™ server SDK.
  *
  * A typed method for every public API operation (generated from the published spec), retries with
- * backoff that honour Retry-After, an Idempotency-Key on every POST, a pinned API date, typed errors
+ * backoff that honour Retry-After, an Idempotency-Key header on every POST, a pinned API date, typed errors
  * that carry the request id, and the webhook signature check.
  */
 export { CustomDomain, type RawRequest, type PageItem, type TokenRequest, type CreatedToken } from "./client.js";

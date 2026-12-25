@@ -84,6 +84,16 @@ test("packages/node/README.md documents install, the client, the server helpers 
   assert.doesNotMatch(r, /Custom Domain™|Customdomain™/);
 });
 
+test("the README does not promise that a retry never repeats a write", () => {
+  const r = read("packages/node/README.md").replace(/\s+/g, " ");
+  assert.doesNotMatch(r, /never repeats a write/i);
+  assert.doesNotMatch(r, /a repeat from your side is safe/i);
+  // It says when the key protects a retry, when it does not, and what to do for a write that must not repeat.
+  assert.match(r, /switched on/i);
+  assert.match(r, /ignores the header/i);
+  assert.match(r, /maxRetries: 0/);
+});
+
 test("CHANGELOG.md and the root README name the package", () => {
   const c = read("CHANGELOG.md");
   const start = c.indexOf("## [0.7.0]");

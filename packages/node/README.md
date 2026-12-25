@@ -1,7 +1,7 @@
 # @customdomain/node
 
 The CustomDomain™ server SDK for Node. A typed method for every public API operation (generated from the
-published OpenAPI spec), retries with backoff that honour `Retry-After`, an `Idempotency-Key` on every POST, a
+published OpenAPI spec), retries with backoff that honour `Retry-After`, an `Idempotency-Key` header on every POST, a
 pinned API date, typed errors that carry the request id, and webhook signature checks.
 
 Use it on your server. It holds your secret API key, so it refuses to run in a browser unless you opt in. The
@@ -65,9 +65,19 @@ already given, the walk stops with a `CustomDomainError` whose `code` is `cursor
 ## Retries and idempotency
 
 A network failure, a timeout, a 408, a 429 or a 5xx is retried, waiting for `Retry-After` when the API sends it
-(and throwing instead if the wait is longer than `maxRetryWaitMs`). Every POST carries an Idempotency key,
-generated for you, so a retry never repeats a write. Pass `{ idempotencyKey }` to use your own, such as an
-order id, so a repeat from your side is safe too.
+(and throwing instead if the wait is longer than `maxRetryWaitMs`). Up to `maxRetries` retries (default 2)
+follow the first attempt, so a call can reach the API up to three times.
+
+Every POST carries an `Idempotency-Key` header, generated for you and sent unchanged on each retry. The key makes
+a retry safe only where both of these hold: the workspace has idempotency switched on, and the operation uses the
+header. Then a repeat with the same body answers the first result. Where idempotency is not switched on the API
+ignores the header, so a retry is not made safe by it and the write can run more than once. The published API
+description lists the header on only a few POST operations (for example `applyConnection`, `createWebhook` and
+`purchaseDomain`), not on every one. Pass `{ idempotencyKey }` to use your own key, such as an order id, so that
+a repeat from your side sends the same key; that helps under the same two conditions and not otherwise.
+
+For a write that must not run twice, pass `maxRetries: 0` (on the client or on that one call) and decide yourself
+what to do after a timeout or a network failure, for example by reading the state back before you send it again.
 
 ## Errors
 

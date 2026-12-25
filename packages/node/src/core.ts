@@ -2,7 +2,8 @@
  * The HTTP core of @customdomain/node: every operation goes through request().
  *
  * It adds the credential, the pinned API date (CustomDomain-Version), the SDK name and version, an
- * Idempotency-Key on every POST (the same key on each retry), a per attempt timeout, an abort signal and
+ * Idempotency-Key header on every POST (the same key on each retry; it makes a retry safe only where the workspace
+ * has idempotency switched on and the operation uses it), a per attempt timeout, an abort signal and
  * retries with backoff and jitter that honour Retry-After. An answer that is not 2xx becomes one of the
  * typed errors below, carrying the request id to quote to support.
  */
