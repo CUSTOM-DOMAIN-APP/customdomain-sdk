@@ -352,7 +352,8 @@ one [CHANGELOG.md](./CHANGELOG.md). Every published version has a `vX.Y.Z` tag a
 that version's CHANGELOG entry.
 
 To release: bump both `package.json` files and `SDK_VERSION` in `packages/sdk/src/transport.ts`, add the CHANGELOG section, merge, then push a
-`vX.Y.Z` tag. `release.yml` publishes both packages with npm provenance, runs
+`vX.Y.Z` tag. `release.yml` publishes `customdomain-js` and `@customdomain/react` with npm provenance, and `@customdomain/node` when
+its version is not on npm yet, runs
 `scripts/verify-release.sh` against the live registry, and only then creates the GitHub release.
 It runs only where GitHub Actions run for this repository; however the packages are published,
 the release is done when `scripts/verify-release.sh` exits 0. The product monorepo then picks the

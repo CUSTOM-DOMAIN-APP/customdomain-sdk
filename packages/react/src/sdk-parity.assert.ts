@@ -34,7 +34,7 @@ import type {
   TokenRequest,
   UseCustomdomainOptions,
   UseCustomdomainResult,
-} from "./index";
+} from "./index.js";
 
 /** Compiles only when A and B are mutually assignable. */
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;

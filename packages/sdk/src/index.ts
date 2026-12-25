@@ -16,8 +16,8 @@
  * the only place Entri-era naming lives.
  */
 
-import { installEntriCompat } from "./compat";
-import { ChallengeRequiredError, CustomDomainError, sendJson, type ClientOptions, type RequestOptions } from "./transport";
+import { installEntriCompat } from "./compat.js";
+import { ChallengeRequiredError, CustomDomainError, sendJson, type ClientOptions, type RequestOptions } from "./transport.js";
 
 export { ChallengeRequiredError, CustomDomainError };
 export type { ClientOptions, RequestOptions };
@@ -769,7 +769,7 @@ const EVT = {
   resume: "customdomain:resume",
 } as const;
 
-/** The protocol version this SDK speaks (the widget's packages/widget/protocol.json, field `version`). Sent in init. */
+/** The protocol version this SDK speaks (the widget's protocol list, field `version`). Sent in init. */
 const PROTOCOL_VERSION = 2;
 
 /** A resume token is opaque and short: the same shape the widget accepts (anything else is not one). */

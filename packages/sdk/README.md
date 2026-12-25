@@ -348,7 +348,9 @@ Every call to the API accepts these, next to `token`. Set the first three as def
 | `sdkHeader` (client only) | Send `X-CustomDomain-SDK` with this SDK's version on every call. Default `true`; `false` sends none. |
 
 A call that changes something is retried only when it carries an `Idempotency-Key`; the SDK
-generates one for the calls that accept it. `checkDomain` and `checkRecords` only read, so they
+generates one for the calls that accept it. The key makes a retry safe only where your workspace has
+idempotency switched on; elsewhere the API ignores it, so pass `retries: 0` for a call that must not
+repeat. `checkDomain` and `checkRecords` only read, so they
 retry without one.
 
 ```ts

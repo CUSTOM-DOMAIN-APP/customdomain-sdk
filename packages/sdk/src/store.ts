@@ -4,7 +4,7 @@
  * `subscribe` and `getSnapshot` fit React's useSyncExternalStore, the Vue and Svelte bindings and plain code alike.
  * The snapshot object is replaced on every change and never mutated, so identity comparison is enough.
  */
-import type { CloseDetail, FallbackDetail, OpenConfig, RemovedResult, StepDetail, SuccessResult } from "./index";
+import type { CloseDetail, FallbackDetail, OpenConfig, RemovedResult, StepDetail, SuccessResult } from "./index.js";
 
 /** Where a setup stands: not opened yet, open, finished (success), failed (error shown), or closed. */
 export type SetupPhase = "idle" | "open" | "success" | "error" | "closed";

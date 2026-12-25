@@ -3,7 +3,7 @@
  * scope (a component's setup, or an effectScope) is disposed. Needs vue >= 3.3 (an optional peer dependency).
  */
 import { getCurrentScope, onScopeDispose, shallowRef, type ShallowRef } from "vue";
-import type { SetupState, SetupStore } from "./store";
+import type { SetupState, SetupStore } from "./store.js";
 
 export function useSetupState(store: SetupStore): Readonly<ShallowRef<SetupState>> {
   const state = shallowRef(store.getSnapshot());
