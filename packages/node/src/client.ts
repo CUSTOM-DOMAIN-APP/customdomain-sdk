@@ -35,6 +35,13 @@ export interface RawRequest {
   headers?: Record<string, string>;
 }
 
+/** The address without the slashes at its end. A loop, not a pattern, so its time grows only with their number. */
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end--;
+  return url.slice(0, end);
+}
+
 /**
  * The CustomDomain™ server client. One typed method per public API operation, named by its operationId.
  *
@@ -59,7 +66,7 @@ export class CustomDomain extends Operations {
     super();
     this.#options = options;
     this.#apiKey = options.apiKey ?? env("CUSTOMDOMAIN_API_KEY");
-    this.baseURL = (options.baseURL ?? env("CUSTOMDOMAIN_BASE_URL") ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+    this.baseURL = withoutTrailingSlashes(options.baseURL ?? env("CUSTOMDOMAIN_BASE_URL") ?? DEFAULT_BASE_URL);
     this.apiVersion = options.apiVersion === undefined ? API_VERSION : options.apiVersion;
     const isBrowser = typeof (globalThis as { window?: unknown }).window !== "undefined" && typeof (globalThis as { document?: unknown }).document !== "undefined";
     if (isBrowser && !options.dangerouslyAllowBrowser && this.#apiKey && /^(cd|sk)_(live|test)_/.test(this.#apiKey)) {

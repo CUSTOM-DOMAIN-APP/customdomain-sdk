@@ -21,7 +21,7 @@ test("release readiness: sdk, react and SDK_VERSION all say the same version", (
 });
 
 test("release readiness: CHANGELOG.md has a section for this version, dated or marked as pending its date", () => {
-  const esc = sdk.version.replace(/\./g, "\\.");
+  const esc = sdk.version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const heading = changelog.match(new RegExp("^## \\[" + esc + "\\]( \\((\\d{4})-(\\d{2})-(\\d{2})\\))?$", "m"));
   assert.ok(heading, "CHANGELOG.md has '## [" + sdk.version + "]' (optionally followed by '(YYYY-MM-DD)')");
   if (heading[1]) {

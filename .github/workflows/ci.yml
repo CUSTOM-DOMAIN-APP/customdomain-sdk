@@ -3,6 +3,9 @@ on:
   push: { branches: [main] }
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   # Fails when an SDK call is not an operation in the pinned API spec
   # (spec/openapi-v1.json). Needs no install and no network. Rollback: remove this job.

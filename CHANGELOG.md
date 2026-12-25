@@ -43,9 +43,9 @@ missing, the workflow falls back to notes generated from commits and pull reques
 
 Nothing yet.
 
-## [0.7.0]
+## [0.7.0] (2026-12-25)
 
-Minor release: new options, new callbacks, a new Node entry point for webhooks, a new server package (`@customdomain/node`) and a new error class on the existing calls, no removed or renamed API. Behaviour changes callers should read first: the default 30 second timeout and two retries, exact record matching in `checkRecords` (an MX record is matched by its priority and host together), the secret key refusal in a browser, and a type change that can stop strict TypeScript code compiling: `RemovedResult.removed`, `restored` and `leftInPlace` are now optional (see Changed), so code that reads `detail.removed.length` fails to compile and, if the widget leaves the list out, fails at run time. Two smaller ones: `open()` takes a `?resume=` value of 16 to 512 plain characters out of your page's address and hands it to the widget, so do not use a parameter of that name for something else on a page that calls `open()`; and a widget message counts only when it comes from the widget frame itself, so a test that fakes widget messages must set the frame as the message's `source`. The date is added when the `v0.7.0` tag is pushed, in the same commit as the tag. Until then this section is not on npm, although the sentence near the top of this file says every version below is. Nothing in it has been published yet.
+Minor release: new options, new callbacks, a new Node entry point for webhooks, a new server package (`@customdomain/node`) and a new error class on the existing calls, no removed or renamed API. Behaviour changes callers should read first: the default 30 second timeout and two retries, exact record matching in `checkRecords` (an MX record is matched by its priority and host together), the secret key refusal in a browser, and a type change that can stop strict TypeScript code compiling: `RemovedResult.removed`, `restored` and `leftInPlace` are now optional (see Changed), so code that reads `detail.removed.length` fails to compile and, if the widget leaves the list out, fails at run time. Two smaller ones: `open()` takes a `?resume=` value of 16 to 512 plain characters out of your page's address and hands it to the widget, so do not use a parameter of that name for something else on a page that calls `open()`; and a widget message counts only when it comes from the widget frame itself, so a test that fakes widget messages must set the frame as the message's `source`.
 
 ### Not in 0.7.0
 
@@ -61,7 +61,7 @@ Minor release: new options, new callbacks, a new Node entry point for webhooks, 
   It has its own version and its own README, and is not part of the lockstep pair.
 - **Release:** `release.yml` publishes `@customdomain/node` after the build with `--provenance`. A manual run is a dry
   run by default, a version already on npm is skipped, and `scripts/verify-release.sh` checks the package on the
-  live registry (`VERIFY_NODE=1`) when the run published it. Nothing has been published yet.
+  live registry (`VERIFY_NODE=1`) when the run published it.
 - **CI:** the `spec-contract` job and `pnpm check:spec` also run `.ci/spec-coverage.mjs`, which fails when a public
   operation in the pinned spec has no method in `@customdomain/node`. `llms.txt` lists the new package.
 - **`customdomain-js/webhooks`** (Node only): `verifyWebhook({ secret, headers, body })` checks a webhook delivery's
