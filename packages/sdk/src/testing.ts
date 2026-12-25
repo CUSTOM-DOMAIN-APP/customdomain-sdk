@@ -3,7 +3,7 @@
  * order the widget sends them (protocol/protocol.json), with no iframe and no network. Use it to test your handlers,
  * or a setup store, against a fake provider. It never calls the control plane.
  */
-import type { OpenConfig, SetupType } from "./index";
+import type { OpenConfig, SetupType } from "./index.js";
 
 export type SimulatedOutcome =
   | { kind: "success"; setupType?: SetupType; provider?: string | null }

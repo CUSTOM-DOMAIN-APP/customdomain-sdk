@@ -7,11 +7,26 @@
 // origin, exactly as the SDK's origin-checked listener expects.
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { CustomDomain } from "../dist/index.js";
+import { CustomDomain, CustomDomainError, ChallengeRequiredError } from "../dist/index.js";
 
 const WIDGET = "https://widget.test";
 let posted;
 let events;
+
+// The one window every stand-in frame exposes, so a message "from the widget frame" has a source
+// to name. Node's MessageEvent only takes a MessagePort as `source`, so it is set on the event.
+const frameWindow = {
+  postMessage(message, targetOrigin) {
+    posted.push({ message, targetOrigin });
+  },
+};
+
+/** A message event as the browser makes it: from `origin`, sent by `source` (the widget frame by default). */
+function messageEvent(init, source = frameWindow) {
+  const e = new MessageEvent("message", init);
+  Object.defineProperty(e, "source", { value: source });
+  return e;
+}
 
 function fakeFrame() {
   return {
@@ -21,11 +36,7 @@ function fakeFrame() {
     setAttribute(k, v) {
       this.attrs[k] = v;
     },
-    contentWindow: {
-      postMessage(message, targetOrigin) {
-        posted.push({ message, targetOrigin });
-      },
-    },
+    contentWindow: frameWindow,
   };
 }
 
@@ -56,7 +67,7 @@ afterEach(() => {
 
 /** Deliver a message from the widget, as its iframe would. */
 function fromWidget(type, payload) {
-  window.dispatchEvent(new MessageEvent("message", { data: { type, payload }, origin: WIDGET }));
+  window.dispatchEvent(messageEvent({ data: { type, payload }, origin: WIDGET }));
 }
 
 /** The `customdomain:init` the SDK posts once the widget says it is ready. */
@@ -122,12 +133,56 @@ test("a message from another origin is ignored", () => {
   const seen = [];
   sdk.open({ applicationId: "app_1", token: "tok", widgetBase: WIDGET, mode: "reconnect", onSuccess: (r) => seen.push(r) });
   window.dispatchEvent(
-    new MessageEvent("message", {
+    messageEvent({
       data: { type: "customdomain:success", payload: { reconnected: true } },
       origin: "https://elsewhere.test",
     })
   );
   assert.deepEqual(seen, []);
+  sdk.close();
+});
+
+test("a message from the widget origin whose source is not the widget frame is ignored", async () => {
+  const seen = [];
+  const calls = [];
+  const sdk = new CustomDomain();
+  sdk.open({
+    applicationId: "app_1",
+    token: "tok",
+    widgetBase: WIDGET,
+    onSuccess: (r) => seen.push(r),
+    getToken: (...a) => (calls.push(a), "stolen"),
+  });
+  const other = { postMessage() {} };
+  for (const source of [other, null]) {
+    // ready: the init (and the token inside it) must not be posted to a stranger's request.
+    window.dispatchEvent(messageEvent({ data: { type: "customdomain:ready" }, origin: WIDGET }, source));
+    window.dispatchEvent(messageEvent({ data: { type: "customdomain:success", payload: { ok: true } }, origin: WIDGET }, source));
+    window.dispatchEvent(
+      messageEvent({ data: { type: "customdomain:token-expired", payload: { domain: "a.example.com" } }, origin: WIDGET }, source)
+    );
+  }
+  await settle();
+  assert.deepEqual(posted, [], "something was posted after a message from another source");
+  assert.deepEqual(seen, []);
+  assert.deepEqual(calls, []);
+  // The widget frame itself is still heard.
+  fromWidget("customdomain:success", { ok: true });
+  assert.deepEqual(seen, [{ ok: true }]);
+  sdk.close();
+});
+
+test("loadSharedFlow ignores a message from the widget origin whose source is not its frame", () => {
+  const seen = [];
+  const sdk = new CustomDomain();
+  sdk.loadSharedFlow(`${WIDGET}/s/x`, { applicationId: "app_1", token: "tok", widgetBase: WIDGET, onSuccess: (r) => seen.push(r) });
+  const other = { postMessage() {} };
+  window.dispatchEvent(messageEvent({ data: { type: "customdomain:ready" }, origin: WIDGET }, other));
+  window.dispatchEvent(messageEvent({ data: { type: "customdomain:success", payload: { ok: true } }, origin: WIDGET }, other));
+  assert.deepEqual(posted, []);
+  assert.deepEqual(seen, []);
+  fromWidget("customdomain:ready");
+  assert.equal(posted.length, 1, "the widget frame's own ready was not answered");
   sdk.close();
 });
 
@@ -514,7 +569,7 @@ test("a token-expired message from another origin is ignored", async () => {
   sdk.open({ applicationId: "app_1", token: "tok", widgetBase: WIDGET, getToken: (...a) => (calls.push(a), "stolen") });
   initPayload();
   window.dispatchEvent(
-    new MessageEvent("message", {
+    messageEvent({
       data: { type: "customdomain:token-expired", payload: { domain: "shop.example.com", reason: "bind" } },
       origin: "https://elsewhere.test",
     })
@@ -538,5 +593,220 @@ test("open() without askEndUserEmail leaves it undefined: the application's sett
   sdk.open({ applicationId: "app_1", token: "tok", widgetBase: WIDGET });
   const payload = initPayload();
   assert.equal(payload.config.askEndUserEmail, undefined);
+  sdk.close();
+});
+
+// SDK correctness.
+
+/** A fetch stand-in answering one monitor:check with the given observed values for one record. */
+function monitorFetch(observed) {
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ domain: "example.com", drift: false, records: [{ subdomain: "", type: "TXT", observed }] }),
+  });
+}
+
+async function txtMatches(expected, observed) {
+  monitorFetch(observed);
+  const r = await new CustomDomain().checkRecords("example.com", {
+    token: "tok",
+    dnsRecords: [{ type: "TXT", host: "example.com", value: expected }],
+  });
+  return r.records[0].ok;
+}
+
+test("checkRecords: an observed value that merely CONTAINS the expected one is not a match", async () => {
+  assert.equal(await txtMatches("v=verify1", ["v=verify1-and-something-else"]), false);
+  assert.equal(await txtMatches("abc123", ["xxabc123"]), false);
+});
+
+test("checkRecords: TXT quotes, chunks and whitespace are normalized, case is kept", async () => {
+  assert.equal(await txtMatches("v=spf1 include:a.test ~all", ['"v=spf1  include:a.test   ~all"']), true);
+  assert.equal(await txtMatches("abcdef", ['"abc" "def"']), true);
+  assert.equal(await txtMatches("AbC", ["abc"]), false);
+});
+
+test("checkRecords: host names compare lower case with the trailing dot removed", async () => {
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      domain: "example.com",
+      drift: false,
+      records: [{ subdomain: "www", type: "CNAME", observed: ["Edge.CustomDomain.Test."] }],
+    }),
+  });
+  const sdk = new CustomDomain();
+  const ok = await sdk.checkRecords("example.com", {
+    token: "tok",
+    dnsRecords: [{ type: "CNAME", host: "www.example.com", value: "edge.customdomain.test" }],
+  });
+  assert.equal(ok.records[0].ok, true);
+  const longer = await sdk.checkRecords("example.com", {
+    token: "tok",
+    dnsRecords: [{ type: "CNAME", host: "www.example.com", value: "customdomain.test" }],
+  });
+  assert.equal(longer.records[0].ok, false);
+});
+
+test("checkRecords: an MX record written with a separate priority matches the API's '<priority> <host>' value", async () => {
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ domain: "example.com", drift: false, records: [{ subdomain: "", type: "MX", observed: ["10 Mail.Example.com."] }] }),
+  });
+  const sdk = new CustomDomain();
+  const check = async (rec) =>
+    (await sdk.checkRecords("example.com", { token: "tok", dnsRecords: [{ type: "MX", host: "example.com", ...rec }] })).records[0];
+  const ok = await check({ value: "mail.example.com", priority: 10 });
+  assert.equal(ok.ok, true);
+  assert.equal((await check({ value: "10 mail.example.com" })).ok, true, "a value that carries its priority still matches");
+  assert.equal((await check({ value: "mail.example.com" })).ok, true, "no priority given: the host alone matches");
+  assert.equal((await check({ value: "mail.example.com", priority: 20 })).ok, false, "a different priority is not the record");
+  assert.equal((await check({ value: "other.example.com", priority: 10 })).ok, false, "a different host is not the record");
+  const r = await sdk.checkRecords("example.com", {
+    token: "tok",
+    dnsRecords: [{ type: "MX", host: "example.com", value: "mail.example.com", priority: 10 }],
+  });
+  assert.equal(r.inSync, true);
+  assert.equal(r.records[0].ok, true, "ok and inSync agree");
+});
+
+test("an HTTP 428 becomes a ChallengeRequiredError carrying the challenge", async () => {
+  const challenge = { value: "abc", bits: 18, expires_at: "2026-01-01T00:00:00Z" };
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 428,
+    statusText: "Precondition Required",
+    json: async () => ({ code: "challenge_required", title: "solve the challenge", challenge }),
+  });
+  await assert.rejects(
+    () => new CustomDomain().checkDomain("example.com", { token: "tok" }),
+    (err) => {
+      assert.ok(err instanceof ChallengeRequiredError);
+      assert.ok(err instanceof CustomDomainError);
+      assert.equal(err.name, "ChallengeRequiredError");
+      assert.equal(err.code, "challenge_required");
+      assert.equal(err.status, 428);
+      assert.deepEqual(err.challenge, { value: "abc", bits: 18, expiresAt: "2026-01-01T00:00:00Z" });
+      return true;
+    }
+  );
+});
+
+test("another 4xx stays a plain CustomDomainError", async () => {
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 403,
+    statusText: "Forbidden",
+    json: async () => ({ code: "forbidden", title: "no" }),
+  });
+  await assert.rejects(
+    () => new CustomDomain().checkDomain("example.com", { token: "tok" }),
+    (err) => err instanceof CustomDomainError && !(err instanceof ChallengeRequiredError) && err.status === 403
+  );
+});
+
+// Built from parts so the repo's secret scanner has no key-shaped literal to flag.
+const FAKE_BODY = "x".repeat(8);
+for (const key of ["cd_" + "live_" + FAKE_BODY, "cd_" + "test_" + FAKE_BODY, "sk_" + "live_" + FAKE_BODY, "sk_" + "test_" + FAKE_BODY]) {
+  test(`a secret key (${key.slice(0, 8)}) in a browser throws before any network call`, async () => {
+    let fetched = 0;
+    globalThis.fetch = async () => {
+      fetched++;
+      throw new Error("fetch must not be called");
+    };
+    const sdk = new CustomDomain();
+    const refused = (err) => err instanceof CustomDomainError && err.code === "secret_key_in_browser" && !err.message.includes(key);
+    await assert.rejects(() => sdk.checkDomain("example.com", { token: key }), refused);
+    await assert.rejects(() => sdk.checkRecords("example.com", { token: key, dnsRecords: [] }), refused);
+    assert.throws(() => sdk.open({ applicationId: "app_1", token: key, widgetBase: WIDGET }), refused);
+    assert.equal(fetched, 0);
+    assert.equal(posted.length, 0);
+  });
+}
+
+test("a secret key is allowed server side (no window) and a widget token is never refused", async () => {
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ domain: "example.com" }) });
+  const sdk = new CustomDomain();
+  await sdk.checkDomain("example.com", { token: "eyJhbGciOi.payload.sig" });
+  delete globalThis.window;
+  await sdk.checkDomain("example.com", { token: "cd_" + "live_" + FAKE_BODY });
+});
+
+// A same tab sign in returns the person to the host page with ?resume=<token>. The widget in its frame cannot read that
+// address, so open() hands the token over (customdomain:app-return) once the widget runs, and takes it out of the address.
+const RESUME = "abcDEF0123456789._~-xyz";
+
+/** A page address the stand-in window reports, with a history that follows replaceState. */
+function pageAt(href) {
+  const page = { href, replaced: [] };
+  window.location = page;
+  window.history = {
+    state: { keep: 1 },
+    replaceState(_state, _title, url) {
+      page.replaced.push(url);
+      page.href = new URL(url, page.href).href;
+    },
+  };
+  return page;
+}
+
+const returns = () => posted.filter((p) => p.message.type === "customdomain:app-return");
+
+test("a page with ?resume= hands the token to the widget after init and strips it from the address", () => {
+  const page = pageAt(`https://host.test/connect?plan=pro&resume=${RESUME}#top`);
+  const sdk = new CustomDomain();
+  sdk.open({ applicationId: "app_1", token: "tok", widgetBase: WIDGET });
+  initPayload();
+  assert.equal(returns().length, 0, "nothing is sent before the widget is running");
+  assert.ok(page.href.includes("resume="), "the address is kept until the token is sent");
+  fromWidget("customdomain:step", { step: "ENTER_DOMAIN" });
+  assert.equal(returns().length, 1);
+  assert.deepEqual(returns()[0].message.payload, { resume: RESUME });
+  assert.equal(returns()[0].targetOrigin, WIDGET);
+  assert.ok(posted.findIndex((p) => p.message.type === "customdomain:init") < posted.indexOf(returns()[0]));
+  assert.equal(page.href, "https://host.test/connect?plan=pro#top");
+  assert.equal(window.history.state.keep, 1);
+  fromWidget("customdomain:step", { step: "DOMAIN_ANALYSIS" });
+  assert.equal(returns().length, 1, "the token goes once");
+  sdk.close();
+});
+
+test("a malformed or missing ?resume= sends nothing and leaves the address alone", () => {
+  for (const href of [
+    "https://host.test/connect?resume=short",
+    `https://host.test/connect?resume=${encodeURIComponent("<script>alert(1)</script>")}`,
+    "https://host.test/connect",
+  ]) {
+    posted = [];
+    const page = pageAt(href);
+    const sdk = new CustomDomain();
+    sdk.open({ applicationId: "app_1", token: "tok", widgetBase: WIDGET });
+    initPayload();
+    fromWidget("customdomain:step", { step: "ENTER_DOMAIN" });
+    assert.equal(returns().length, 0, href);
+    assert.deepEqual(page.replaced, [], href);
+    sdk.close();
+  }
+});
+
+test("a page with no address of its own opens as before", () => {
+  const sdk = new CustomDomain();
+  sdk.open({ applicationId: "app_1", token: "tok", widgetBase: WIDGET });
+  initPayload();
+  fromWidget("customdomain:step", { step: "ENTER_DOMAIN" });
+  assert.equal(returns().length, 0);
+  sdk.close();
+});
+
+test("a step from another origin does not trigger the hand over", () => {
+  pageAt(`https://host.test/connect?resume=${RESUME}`);
+  const sdk = new CustomDomain();
+  sdk.open({ applicationId: "app_1", token: "tok", widgetBase: WIDGET });
+  initPayload();
+  window.dispatchEvent(new MessageEvent("message", { data: { type: "customdomain:step", payload: { step: "ENTER_DOMAIN" } }, origin: "https://evil.test" }));
+  assert.equal(returns().length, 0);
   sdk.close();
 });

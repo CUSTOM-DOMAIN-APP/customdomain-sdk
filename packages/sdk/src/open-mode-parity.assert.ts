@@ -13,7 +13,7 @@
  * Type-only, no runtime behavior; compiled by `tsc -p tsconfig.json`, which is
  * the package's build and typecheck.
  */
-import type { OpenConfig, SetupType, SuccessResult } from "./index";
+import type { OpenConfig, SetupType, SuccessResult } from "./index.js";
 
 /** The modes the widget's `WidgetOptions.mode` accepts. */
 type WidgetOpenModes = "connect" | "remove" | "reconnect";

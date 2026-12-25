@@ -16,7 +16,11 @@
  * the only place Entri-era naming lives.
  */
 
-import { installEntriCompat } from "./compat";
+import { installEntriCompat } from "./compat.js";
+import { ChallengeRequiredError, CustomDomainError, sendJson, type ClientOptions, type RequestOptions } from "./transport.js";
+
+export { ChallengeRequiredError, CustomDomainError };
+export type { ClientOptions, RequestOptions };
 
 export type DNSRecordType = "A" | "AAAA" | "CNAME" | "CAA" | "MX" | "NS" | "TXT" | "SPFM" | "REDIR301";
 
@@ -268,6 +272,53 @@ export interface OpenConfig {
    * provider_unsupported, unknown_provider).
    */
   onFallback?: (detail: FallbackDetail) => void;
+  /**
+   * The widget asks the host to open a link itself (`customdomain:open-url`): a sign in, a Domain Connect page,
+   * a name server page or a setup guide. Setting this callback also tells the widget, in `customdomain:capabilities`,
+   * that this host opens links (`openUrl: true`); the sheet and app presentations then hand the sign in link here
+   * instead of opening a popup. Leave it out and nothing changes.
+   */
+  onOpenUrl?: (detail: OpenUrlDetail) => void;
+  /** The widget showed a pane (`customdomain:pane`): the screen name, its step and the domain. */
+  onPane?: (detail: PaneDetail) => void;
+  /** The person confirmed the Review pane (`customdomain:review`): how many records are added or replaced. */
+  onReview?: (detail: ReviewDetail) => void;
+  /** A same tab sign in returned and the setup went on (`customdomain:resume`). */
+  onResume?: (detail: ResumeDetail) => void;
+}
+
+/** Detail of a `customdomain:open-url` event: a link the widget wants the host to open. */
+export interface OpenUrlDetail {
+  url: string;
+  /** `signin`, `domain-connect`, `nameservers`, `docs` or `other` (native bridge only). */
+  kind?: string;
+  /** `card`, `sheet` or `app`. */
+  presentation: string;
+  provider: string;
+  /** The app link the sign in returns to (native bridge, return links on). */
+  appReturn?: string;
+}
+
+/** Detail of a `customdomain:pane` event. */
+export interface PaneDetail {
+  pane: string;
+  step: string;
+  domain?: string;
+  presentation: string;
+}
+
+/** Detail of a `customdomain:review` event. */
+export interface ReviewDetail {
+  domain: string;
+  add: number;
+  replace: number;
+  www: boolean;
+}
+
+/** Detail of a `customdomain:resume` event. */
+export interface ResumeDetail {
+  domain?: string;
+  presentation: string;
 }
 
 /** Detail of a `customdomain:removed` event: what happened to the domain's DNS records. */
@@ -280,9 +331,16 @@ export interface RemovedResult {
    * in_use (another application still serves the domain), not_needed.
    */
   records: string;
-  removed: Array<{ type: string; name: string; value: string }>;
-  restored: Array<{ type: string; name: string; value: string }>;
-  leftInPlace: Array<{ type: string; name: string; value: string }>;
+  /** How many records were removed, restored and left in place. The record lists stay in the widget. */
+  removedCount: number;
+  restoredCount: number;
+  leftInPlaceCount: number;
+  /** @deprecated The widget no longer sends record lists; use the counts. Always undefined. */
+  removed?: Array<{ type: string; name: string; value: string }>;
+  /** @deprecated See `removed`. */
+  restored?: Array<{ type: string; name: string; value: string }>;
+  /** @deprecated See `removed`. */
+  leftInPlace?: Array<{ type: string; name: string; value: string }>;
   /** Integrator-supplied end-user id (OpenConfig.userId), echoed back. */
   user?: string;
 }
@@ -621,33 +679,70 @@ function tokenRequestFrom(payload: unknown): TokenRequest {
   return request;
 }
 
+const DEFAULT_API = "https://api.customdomain.ai";
+
 /**
- * Thrown by `checkDomain` and `checkRecords`, passed to `onError`, and the
- * shape of the `customdomain:error` event detail.
- *
- * `status` is the HTTP status of the control plane response the error came
- * from. It is unset when the error was raised by the widget or by the SDK
- * itself (an `onError` call, a missing `container`). Retry guidance: a 429 or
- * any 5xx is transient, so the same call can be retried after a pause; a 4xx
- * other than 429 answers the same way until the request changes (the token,
- * the domain, the records). A network failure never reaches this class: fetch
- * rejects with a plain `TypeError`, which is also safe to retry.
+ * A secret key must never reach a browser: a cd_live_ or cd_test_ API key (older
+ * keys: sk_live_ / sk_test_) or an application client secret (sk_ plus hex). A widget
+ * token is a JWT, so it never starts with either prefix.
  */
-export class CustomDomainError extends Error {
-  code: string;
-  details?: string;
-  /** HTTP status of the control plane response, when there was one. */
-  readonly status?: number;
-  constructor(code: string, message: string, details?: string, status?: number) {
-    super(message);
-    this.code = code;
-    this.details = details;
-    this.status = status;
-    this.name = "CustomDomainError";
+const SECRET_KEY_PREFIX = /^(?:cd_(?:live|test)_|sk_)/;
+
+/**
+ * Throws a CustomDomainError (code `secret_key_in_browser`) when the SDK runs in a
+ * browser and `token` is a secret key, before anything is sent or framed. The value
+ * is never put in the message. Server side (no `window`) it does nothing.
+ */
+function assertNoSecretKeyInBrowser(token: unknown): void {
+  if (typeof window === "undefined") return;
+  if (typeof token === "string" && SECRET_KEY_PREFIX.test(token.trim())) {
+    throw new CustomDomainError(
+      "secret_key_in_browser",
+      "A secret API key was passed to the CustomDomain™ SDK in a browser. Mint a short-lived widget token on your server with POST /v1/tokens and pass that instead."
+    );
   }
 }
 
-const DEFAULT_API = "https://api.customdomain.ai";
+/**
+ * One DNS record value in a form that compares exactly. Case is folded only where DNS
+ * itself ignores it (host names, addresses, CAA); TXT keeps its case. Quotes around a
+ * TXT value are removed, its quoted chunks are joined the way a resolver joins them,
+ * and runs of whitespace become one space. A trailing dot on a host name is removed.
+ */
+function normalizeRecordValue(type: string, value: unknown): string {
+  const raw = typeof value === "string" ? value : String(value ?? "");
+  const t = type.toUpperCase();
+  if (t === "TXT") {
+    const chunks = [...raw.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]);
+    const joined = chunks.length ? chunks.join("") : raw;
+    return joined.replace(/\s+/g, " ").trim();
+  }
+  let v = raw.replace(/"/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  v = v.replace(/\.+$/, "");
+  return v;
+}
+
+/**
+ * The value an MX record is compared by. The API reports an MX value as "<priority> <host>",
+ * while a DNSRecord keeps the priority in its own field, so the two are joined here. A value
+ * that already starts with its priority is left alone. With no priority anywhere the bare host
+ * is returned and `mxHostOnly` makes the comparison ignore the observed priority.
+ */
+function expectedRecordValue(r: DNSRecord): string {
+  if (r.type.toUpperCase() !== "MX") return r.value;
+  if (/^\s*\d+\s+\S/.test(r.value)) return r.value;
+  return typeof r.priority === "number" ? `${r.priority} ${r.value}` : r.value;
+}
+
+/** True when an MX comparison value has no priority in front of the host. */
+function mxHostOnly(type: string, value: string): boolean {
+  return type.toUpperCase() === "MX" && !/^\s*\d+\s+\S/.test(value);
+}
+
+/** An observed MX value without its leading priority. */
+function stripMxPriority(value: string): string {
+  return value.replace(/^\s*\d+\s+/, "");
+}
 const DEFAULT_WIDGET = "https://app.customdomain.ai";
 /** Spec §1.7 sandbox: popups must escape so provider OAuth can open. */
 const DEFAULT_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox";
@@ -668,7 +763,39 @@ const EVT = {
   error: "customdomain:error",
   fallback: "customdomain:fallback",
   removed: "customdomain:removed",
+  openUrl: "customdomain:open-url",
+  pane: "customdomain:pane",
+  review: "customdomain:review",
+  resume: "customdomain:resume",
 } as const;
+
+/** The protocol version this SDK speaks (the widget's protocol list, field `version`). Sent in init. */
+const PROTOCOL_VERSION = 2;
+
+/** A resume token is opaque and short: the same shape the widget accepts (anything else is not one). */
+const RESUME_TOKEN = /^[A-Za-z0-9._~-]{16,512}$/;
+
+/** The resume token in the host page's address ("?resume=..."), or null when there is none or it is malformed. */
+function resumeFromPage(): string | null {
+  try {
+    const v = new URL(window.location.href).searchParams.get("resume");
+    return v && RESUME_TOKEN.test(v) ? v : null;
+  } catch {
+    return null; // no usable address (a non-browser host, a stand-in window)
+  }
+}
+
+/** Take the resume token out of the host page's address, keeping the rest of it, so a reload or a share cannot replay it. */
+function stripResumeFromPage() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("resume")) return;
+    url.searchParams.delete("resume");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  } catch {
+    /* no history to edit */
+  }
+}
 
 function dispatch(name: string, detail: unknown) {
   if (typeof window !== "undefined") {
@@ -678,12 +805,20 @@ function dispatch(name: string, detail: unknown) {
 
 export class CustomDomain {
   private apiBase: string;
+  private clientOpts: ClientOptions;
   private frame: HTMLIFrameElement | null = null;
   private msgHandler: ((e: MessageEvent) => void) | null = null;
+  /** Origin of the open widget frame: where host messages to it are addressed. */
+  private frameOrigin = "";
   private lastStatus = "INITIAL";
   private lastError: CloseDetail["error"];
 
-  constructor(opts: { apiBase?: string } = {}) {
+  /**
+   * `apiBase`, `timeoutMs`, `retries` and `apiVersion` are defaults for every call this client makes
+   * to the API; each call can override `timeoutMs` and `retries` (see `RequestOptions`).
+   */
+  constructor(opts: ClientOptions = {}) {
+    this.clientOpts = opts;
     this.apiBase = opts.apiBase || DEFAULT_API;
   }
 
@@ -705,16 +840,19 @@ export class CustomDomain {
    */
   async checkDomain(
     domain: string,
-    cfg: { token: string; apiBase?: string; dnsRecords?: DNSRecord[] }
+    cfg: { token: string; apiBase?: string; dnsRecords?: DNSRecord[] } & RequestOptions
   ): Promise<CheckDomainResult> {
+    assertNoSecretKeyInBrowser(cfg.token);
     const records = cfg.dnsRecords?.map((rec) => ({ type: rec.type, host: rec.host, value: rec.value }));
-    const res = await fetch(`${cfg.apiBase || this.apiBase}/v1/domains:check`, {
+    const r = await sendJson({
+      url: `${cfg.apiBase || this.apiBase}/v1/domains:check`,
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${cfg.token}` },
-      body: JSON.stringify(records?.length ? { domain, records } : { domain }),
+      token: cfg.token,
+      body: records?.length ? { domain, records } : { domain },
+      readOnly: true, // a pre-flight reads and changes nothing, so it is safe to retry
+      call: cfg,
+      defaults: this.clientOpts,
     });
-    if (!res.ok) throw await toError(res);
-    const r = await res.json();
     // The API speaks snake_case; adapt to the camelCase view exactly once here
     // so no caller ever reads the wrong field.
     return {
@@ -782,20 +920,25 @@ export class CustomDomain {
    */
   async checkRecords(
     domain: string,
-    cfg: { token: string; dnsRecords: DNSRecord[]; apiBase?: string }
+    cfg: { token: string; dnsRecords: DNSRecord[]; apiBase?: string } & RequestOptions
   ): Promise<CheckRecordsResult> {
+    assertNoSecretKeyInBrowser(cfg.token);
     const baseline = (cfg.dnsRecords || []).map((r) => ({
       subdomain: relativeHost(r.host, domain),
       type: r.type,
       values: [r.value],
     }));
-    const res = await fetch(`${cfg.apiBase || this.apiBase}/v1/monitor:check`, {
+    // What each record is compared by (an MX value carries its priority); the request itself is unchanged.
+    const wanted = (cfg.dnsRecords || []).map(expectedRecordValue);
+    const r = await sendJson({
+      url: `${cfg.apiBase || this.apiBase}/v1/monitor:check`,
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${cfg.token}` },
-      body: JSON.stringify({ domain, baseline }),
+      token: cfg.token,
+      body: { domain, baseline },
+      readOnly: true, // a check reads live DNS and changes nothing, so it is safe to retry
+      call: cfg,
+      defaults: this.clientOpts,
     });
-    if (!res.ok) throw await toError(res);
-    const r = await res.json();
     // The control plane emits `{domain, drift: bool, records: [{subdomain, type,
     // verdict, drift, expected, observed}]}` (monitor.go:169-193) — the observed
     // values live INSIDE each record, and `observed` is `omitempty`, so a record
@@ -807,12 +950,16 @@ export class CustomDomain {
       Array.isArray(r.observed) ? r.observed : [];
     const emitted: Array<{ subdomain?: string; type?: string; observed?: string[]; values?: string[] }> =
       Array.isArray(r.records) ? r.records : legacy;
-    const records = baseline.map((b) => {
+    const records = baseline.map((b, i) => {
       const o = emitted.find(
         (x) => (x.subdomain || "") === b.subdomain && (x.type || "").toUpperCase() === b.type.toUpperCase()
       );
       const values = o?.observed || o?.values || [];
-      const ok = b.values.every((v) => values.some((got) => got.toLowerCase().includes(v.toLowerCase())));
+      // Exact match on normalized values. A value that merely CONTAINS the expected one
+      // (a longer TXT, a different host that ends the same) is not the record.
+      const hostOnly = mxHostOnly(b.type, wanted[i]);
+      const seen = values.map((got) => normalizeRecordValue(b.type, hostOnly ? stripMxPriority(got) : got));
+      const ok = seen.includes(normalizeRecordValue(b.type, wanted[i]));
       return { host: b.subdomain || "@", type: b.type, ok, observed: values };
     });
     // `drift` is a BOOLEAN here and is always present, so it must be tested for
@@ -824,6 +971,7 @@ export class CustomDomain {
 
   /** Open the embedded modal to connect a domain (the incumbent's modal-open method). */
   open(config: OpenConfig): { close: () => void } {
+    assertNoSecretKeyInBrowser(config.token);
     this.closeFrame(); // one modal at a time
     this.lastStatus = "INITIAL";
     this.lastError = undefined;
@@ -849,6 +997,7 @@ export class CustomDomain {
         : { position: "fixed", inset: "0", width: "100%", height: "100%", border: "0", zIndex: "2147483647", background: "transparent" }
     );
     this.frame = frame;
+    this.frameOrigin = new URL(widgetBase).origin;
     const whiteLabel = container ? { ...(config.whiteLabel || {}), embedded: true } : config.whiteLabel;
 
     // Keep the FULL prefilledDomain (string or array) to forward to the widget
@@ -859,8 +1008,18 @@ export class CustomDomain {
     const records = resolveRecords(config.dnsRecords, domain);
     warnIgnoredRecords(records);
 
+    // A same tab sign in sends the person back to this page with ?resume=<token>. The widget in its frame cannot see
+    // this page's address, so the SDK hands the token over once the widget is running, and then takes it out of the
+    // address. Read now (the page is where the person landed); sent on the widget's first step, when it is listening.
+    let resume = resumeFromPage();
+    let inited = false;
+
     const handler = (e: MessageEvent) => {
       if (new URL(widgetBase).origin !== e.origin) return; // origin-checked
+      // Source-checked too: only a message from this widget frame counts. Another frame or
+      // window on the same origin, or a frame that is already gone (no window), is ignored.
+      const from = frame.contentWindow;
+      if (!from || e.source !== from) return;
       const { type, payload } = e.data || {};
       switch (type) {
         case "customdomain:ready":
@@ -874,6 +1033,12 @@ export class CustomDomain {
                 type: "customdomain:init",
                 payload: buildInitPayload(config, whiteLabel, domain, records, config.prefilledDomain),
               },
+              widgetBase
+            );
+            inited = true;
+            // Say what this host can do (the widget waits for nothing: it works as before without this).
+            frame.contentWindow?.postMessage(
+              { type: "customdomain:capabilities", payload: capabilitiesFor(config) },
               widgetBase
             );
           } catch (e) {
@@ -891,6 +1056,17 @@ export class CustomDomain {
           this.lastStatus = payload?.step || this.lastStatus;
           config.onStepChange?.(payload as StepDetail);
           dispatch(EVT.step, payload);
+          // The first step means the widget took its init and is running: hand it the sign in's resume token, once.
+          if (resume && inited) {
+            const token = resume;
+            resume = null;
+            try {
+              frame.contentWindow?.postMessage({ type: "customdomain:app-return", payload: { resume: token } }, widgetBase);
+              stripResumeFromPage();
+            } catch {
+              /* frame gone */
+            }
+          }
           break;
         case "customdomain:success":
           // Success is an event, not a dismissal: the widget stays up showing
@@ -940,6 +1116,22 @@ export class CustomDomain {
           config.onRemoved?.(payload as RemovedResult);
           dispatch(EVT.removed, payload);
           break;
+        case "customdomain:open-url":
+          config.onOpenUrl?.(payload as OpenUrlDetail);
+          dispatch(EVT.openUrl, payload);
+          break;
+        case "customdomain:pane":
+          config.onPane?.(payload as PaneDetail);
+          dispatch(EVT.pane, payload);
+          break;
+        case "customdomain:review":
+          config.onReview?.(payload as ReviewDetail);
+          dispatch(EVT.review, payload);
+          break;
+        case "customdomain:resume":
+          config.onResume?.(payload as ResumeDetail);
+          dispatch(EVT.resume, payload);
+          break;
         case "customdomain:token-expired": {
           // The widget needs another token: its own expired mid-setup, or (when
           // it says so in the payload) it is not bound to the domain the end
@@ -964,7 +1156,10 @@ export class CustomDomain {
           // waiting for a token that never comes.
           Promise.resolve()
             .then(() => config.getToken!(tokenRequestFrom(payload)))
-            .then((tok) => reply(typeof tok === "string" && tok ? tok : null))
+            .then((tok) => {
+              assertNoSecretKeyInBrowser(tok); // never hand a secret key to the frame
+              reply(typeof tok === "string" && tok ? tok : null);
+            })
             .catch(() => reply(null));
           break;
         }
@@ -1005,6 +1200,7 @@ export class CustomDomain {
    * `InvalidLinkError`, and nothing is framed or closed.
    */
   loadSharedFlow(url: string, config?: Partial<OpenConfig>): { close: () => void } {
+    assertNoSecretKeyInBrowser(config?.token);
     const widget = new URL(config?.widgetBase || DEFAULT_WIDGET);
     const refused = () =>
       new CustomDomainError(
@@ -1039,9 +1235,13 @@ export class CustomDomain {
       background: "transparent",
     } as Partial<CSSStyleDeclaration>);
     this.frame = frame;
+    this.frameOrigin = u.origin;
     const cfg = config as OpenConfig | undefined;
     const handler = (e: MessageEvent) => {
       if (u.origin !== e.origin) return;
+      // Only a message from the shared-flow frame itself counts (see open()).
+      const from = frame.contentWindow;
+      if (!from || e.source !== from) return;
       const { type, payload } = e.data || {};
       if (type === "customdomain:ready") {
         // Post the stored config/whiteLabel into the iframe the way open() does,
@@ -1095,12 +1295,45 @@ export class CustomDomain {
     }
   }
 
+  /**
+   * Hand the widget a resume token yourself: for a host that reads `?resume=` on its own (a router that strips the
+   * address first) or gets the token another way. open() already does this for a page whose address carries
+   * `?resume=`. Returns false when no widget is open or the token is not one. The widget redeems it once, and only
+   * for the domain it was opened with.
+   */
+  appReturn(resume: string): boolean {
+    if (typeof resume !== "string" || !RESUME_TOKEN.test(resume)) return false;
+    return this.toWidget("customdomain:app-return", { resume });
+  }
+
+  /** Tell the widget the host's back button was pressed (a webview host's Android back). It answers as to its close button. */
+  back(): boolean {
+    return this.toWidget("customdomain:back", {});
+  }
+
+  private toWidget(type: string, payload: unknown): boolean {
+    const w = this.frame?.contentWindow;
+    if (!w || !this.frameOrigin) return false;
+    try {
+      w.postMessage({ type, payload }, this.frameOrigin);
+      return true;
+    } catch {
+      return false; // frame gone
+    }
+  }
+
   private closeFrame() {
     if (this.msgHandler) window.removeEventListener("message", this.msgHandler);
     if (this.frame && this.frame.parentNode) this.frame.parentNode.removeChild(this.frame);
     this.frame = null;
+    this.frameOrigin = "";
     this.msgHandler = null;
   }
+}
+
+/** The `customdomain:capabilities` payload for a host's config: what it opens itself and whether it answers token requests. */
+function capabilitiesFor(config: OpenConfig) {
+  return { openUrl: typeof config.onOpenUrl === "function", fetchToken: typeof config.getToken === "function" };
 }
 
 /**
@@ -1117,6 +1350,7 @@ function buildInitPayload(
 ) {
   return {
     token: config.token,
+    protocol: PROTOCOL_VERSION,
     domain,
     dnsRecords: records,
     theme: config.theme,
@@ -1219,15 +1453,6 @@ function savedAccess(a: any): SavedAccess {
     ...(a.key_expires_at != null ? { keyExpiresAt: a.key_expires_at } : {}),
     ...(a.last_used_at != null ? { lastUsedAt: a.last_used_at } : {}),
   };
-}
-
-async function toError(res: Response): Promise<CustomDomainError> {
-  try {
-    const body = await res.json();
-    return new CustomDomainError(body.code || `http_${res.status}`, body.title || res.statusText, body.details, res.status);
-  } catch {
-    return new CustomDomainError(`http_${res.status}`, res.statusText, undefined, res.status);
-  }
 }
 
 /** Default singleton, attached to window in browsers. */

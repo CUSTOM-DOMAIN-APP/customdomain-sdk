@@ -1,9 +1,10 @@
 # Changelog
 
-Notable changes to the two packages published from this repo:
-[`customdomain-js`](https://www.npmjs.com/package/customdomain-js) and
-[`@customdomain/react`](https://www.npmjs.com/package/@customdomain/react). They are versioned
-and released in lockstep, so one entry covers both, and the package a change lands in is named on
+Notable changes to the packages published from this repo:
+[`customdomain-js`](https://www.npmjs.com/package/customdomain-js),
+[`@customdomain/react`](https://www.npmjs.com/package/@customdomain/react) and
+[`@customdomain/node`](https://www.npmjs.com/package/@customdomain/node). The first two are versioned
+and released in lockstep (`@customdomain/node` has its own version), so one entry covers both, and the package a change lands in is named on
 each line. `@customdomain/widget` is `private: true` and never published; it appears here only
 when a change to it alters what an integrator sees through the hosted widget.
 
@@ -39,6 +40,88 @@ missing, the workflow falls back to notes generated from commits and pull reques
 ---
 
 ## [Unreleased]
+
+Nothing yet.
+
+## [0.7.0] (2026-12-25)
+
+Minor release: new options, new callbacks, a new Node entry point for webhooks, a new server package (`@customdomain/node`) and a new error class on the existing calls, no removed or renamed API. Behaviour changes callers should read first: the default 30 second timeout and two retries, exact record matching in `checkRecords` (an MX record is matched by its priority and host together), the secret key refusal in a browser, and a type change that can stop strict TypeScript code compiling: `RemovedResult.removed`, `restored` and `leftInPlace` are now optional (see Changed), so code that reads `detail.removed.length` fails to compile and, if the widget leaves the list out, fails at run time. Two smaller ones: `open()` takes a `?resume=` value of 16 to 512 plain characters out of your page's address and hands it to the widget, so do not use a parameter of that name for something else on a page that calls `open()`; and a widget message counts only when it comes from the widget frame itself, so a test that fakes widget messages must set the frame as the message's `source`.
+
+### Not in 0.7.0
+
+- **The `window.entri` compatibility shim** (`customdomain-js`): `open()` still installs it, as in 0.6.1. Nothing changes for pages that rely on it.
+- **Nameserver move methods** (`customdomain-js`): not part of this release.
+
+### Added
+
+- **`@customdomain/node` 0.1.0** (new package, `packages/node`): the server SDK for Node. A typed method for every
+  public API operation, generated from the pinned spec; retries that honour `Retry-After` (up to two, so a call can be sent three times); an `Idempotency-Key` header on
+  every POST, which makes a retry safe only where the workspace has idempotency switched on (otherwise the API ignores it; pass `maxRetries: 0` for a write that must not repeat); typed errors with the request id; `paginate` and `listAllConnections` (a repeated cursor stops with
+  `cursor_loop`); `mintToken`; `verifySignature` and `parseWebhook` over the same check as `customdomain-js/webhooks`.
+  It has its own version and its own README, and is not part of the lockstep pair.
+- **Release:** `release.yml` publishes `@customdomain/node` after the build with `--provenance`. A manual run is a dry
+  run by default, a version already on npm is skipped, and `scripts/verify-release.sh` checks the package on the
+  live registry (`VERIFY_NODE=1`) when the run published it.
+- **CI:** the `spec-contract` job and `pnpm check:spec` also run `.ci/spec-coverage.mjs`, which fails when a public
+  operation in the pinned spec has no method in `@customdomain/node`. `llms.txt` lists the new package.
+- **`customdomain-js/webhooks`** (Node only): `verifyWebhook({ secret, headers, body })` checks a webhook delivery's
+  signature with `timingSafeEqual` and refuses a stale (more than 300 seconds, in either direction), altered or
+  wrongly signed one with a `WebhookVerificationError`. It reads the `CustomDomain-*`, `X-JE-*` or
+  `JustEasy-*` header set, and takes `secret: [current, previous]` to accept the two signatures a delivery carries
+  during a secret rotation. The entry point is the only file that imports `node:crypto`; the browser and script
+  tag bundles do not.
+- **`customdomain-js`**: `checkDomain` and `checkRecords` take `timeoutMs`, `signal` (an `AbortSignal`), `retries`
+  and `idempotencyKey`. `new CustomDomain({ timeoutMs, retries, apiVersion })` sets the defaults.
+- **`customdomain-js`**: `CustomDomainError.requestId`, the `X-Request-Id` of the response the error came from.
+- **`customdomain-js`**: a timeout throws a `CustomDomainError` with code `request_timeout`.
+- **`customdomain-js`**: the types `RequestOptions` and `ClientOptions` (also re-exported by `@customdomain/react`).
+- **`customdomain-js`**: `ChallengeRequiredError`, exported. An HTTP 428 `challenge_required` answer from the API is now raised as this class (a subclass of `CustomDomainError`, `status` 428) with `challenge: { value, bits, expiresAt }` from the response body, so a caller can solve the proof of work and retry with `X-CustomDomain-Challenge`. It used to be a generic `CustomDomainError`.
+- **`customdomain-js`**: the SDK now carries every message in the widget's protocol list (`protocol/protocol.json`,
+  refreshed to the widget's current file). New callbacks and window events `onOpenUrl` (`customdomain:open-url`),
+  `onPane`, `onReview` and `onResume`, with `OpenUrlDetail`, `PaneDetail`, `ReviewDetail` and `ResumeDetail` types.
+  After init the SDK sends `customdomain:capabilities` (`openUrl` is true only when you set `onOpenUrl`, `fetchToken`
+  only with `getToken`), and init carries the protocol number. New methods `appReturn(resume)` and `back()` send
+  `customdomain:app-return` and `customdomain:back` to the open widget. `@customdomain/react` re-exports the new types
+  and passes the callbacks through. Held back on purpose: `open({ requestUri })` (integrator OAuth).
+
+### Changed
+
+- **Both READMEs**: say that buying a domain (`purchaseDomain()`) is not available on the hosted service today. No code change.
+- **`customdomain-js`**: **a compile break for strict TypeScript code.** `RemovedResult` carries `removedCount`, `restoredCount`
+  and `leftInPlaceCount`, which is what the widget sends today. The `removed`, `restored` and `leftInPlace` record lists are
+  now optional and deprecated (the widget no longer sends them). Code written against 0.6.1 that reads
+  `detail.removed.length` or `detail.restored.length` stops compiling with "possibly undefined" (TS18048), and at run time
+  it throws when the list is absent. Read the counts instead: `detail.removedCount`, `restoredCount`, `leftInPlaceCount`.
+  Code that builds a `RemovedResult` (a mock, a test fixture, a stub of the widget) breaks too: an object without the three
+  count fields no longer compiles (TS2345). Add `removedCount`, `restoredCount` and `leftInPlaceCount` to it.
+- **`customdomain-js`**: every call to the API now sends `CustomDomain-Version` with the date this release was built
+  against. `new CustomDomain({ apiVersion: null })` sends none.
+- **`customdomain-js`**: every call also sends `X-CustomDomain-SDK: customdomain-js/<version>`, so the API can tell
+  which SDK versions are still in use. `new CustomDomain({ sdkHeader: false })` sends none (for a self hosted server
+  older than the one that allows the header in a browser).
+- **`customdomain-js`**: a network failure, a timeout, a 429 or a 5xx is now retried up to twice with backoff and
+  jitter before the error is thrown, honouring `Retry-After` (waits over 30 seconds are not slept). A call that changes
+  something is retried only with an `Idempotency-Key`; the same key is sent on each retry.
+- **`customdomain-js`**: each attempt now times out after 30 seconds (`timeoutMs: 0` turns it off).
+- **`customdomain-js`**: `checkRecords` compares exact normalized values. An observed record whose value merely contained the expected one used to count as a match; it no longer does. Host names compare lower case with the trailing dot removed, and TXT values ignore surrounding quotes, quoted chunk boundaries and runs of whitespace (TXT keeps its case). An MX record is matched by its priority and host together: a record written as `{ type: "MX", value: "mail.example.com", priority: 10 }` matches the API's `10 mail.example.com`, and one written with no priority matches on the host alone. Two other record types change with the exact rule. An `SPFM` record whose `include:` sits inside a longer merged SPF value used to count as a match and now does not, and a `REDIR301` target that differs only by a trailing slash (`https://example.com` against `https://example.com/`) used to match and now does not. For both, check the whole merged TXT value, or the redirect target exactly as the API reports it.
+- **`customdomain-js`**: in a browser, `checkDomain`, `checkRecords`, `open` (and so `purchaseDomain` and `removeDomain`), `loadSharedFlow` and a `getToken` answer now refuse a secret key (`cd_live_`, `cd_test_`, or the older `sk_` prefixes) with a `CustomDomainError` of code `secret_key_in_browser`, before any network call or frame. Mint a widget token on your server instead. Server side use is unchanged.
+
+### Repository
+
+- CI checks every API call the SDK makes against the pinned API spec, the published `/v1/openapi.json` saved as `spec/openapi-v1.json` (`node scripts/check-spec-contract.mjs`, or `--spec <file.json>` for another copy). `@customdomain/node` is generated from the same file, so it has a method for each public operation in the published API and none for the operator only routes.
+- The old copy of the widget source under `packages/widget` is removed. It was private, never published, and months behind the hosted widget, which is built in the product repository. `packages/widget/README.md` points there, and the widget's message list stays pinned at `packages/sdk/protocol/protocol.json`.
+- `protocol/protocol.json` is the widget's current list at protocol version 2 (the version handshake on `ready` and `init`), and `init` sends `protocol: 2`. A widget that speaks 1 reads it as 1, so nothing changes for a page on the hosted widget today.
+
+### Fixed
+
+- **`customdomain-js`**: `open()` and `loadSharedFlow()` now also check that a message came from the widget frame itself,
+  not only from the widget origin. A message from any other window is ignored.
+- **`customdomain-js`**: after a same tab sign in the person lands back on your page with `?resume=<token>` in the
+  address, and the widget in its frame could not see it, so setup started over. `open()` now reads a well formed
+  token from the page address, hands it to the widget (`customdomain:app-return`) once the widget has taken its init
+  and shown its first step, and removes only `resume` from the address (the rest of the query and the fragment stay).
+  The token goes once per page load. Nothing changes for a page with no `?resume=`. The widget redeems it only for
+  an application with return links on.
 
 ## [0.6.1] (2026-12-15)
 
@@ -567,6 +650,7 @@ Breaking for TypeScript consumers who referenced them (both were type level only
 already at version 0.1.0. Version 0.1.0 was never published to npm, and there is no usable history
 before that point, so no 0.1.0 entry is reconstructed here.
 
+[0.7.0]: https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/compare/v0.6.1...v0.7.0
 [0.5.5]: https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/CUSTOM-DOMAIN-APP/customdomain-sdk/compare/v0.5.2...v0.5.3

@@ -3,7 +3,22 @@ on:
   push: { branches: [main] }
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
+  # Fails when an SDK call is not an operation in the pinned API spec
+  # (spec/openapi-v1.json). Needs no install and no network. Rollback: remove this job.
+  spec-contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: node scripts/check-spec-contract.mjs
+      # Every public operation in the pinned spec has a method in @customdomain/node.
+      - run: node .ci/spec-coverage.mjs
+
   build:
     runs-on: ubuntu-24.04
     steps:
@@ -18,8 +33,6 @@ jobs:
       - run: pnpm -r typecheck
       # Runtime tests of the built SDK bundle (node --test, no browser needed).
       - run: pnpm -r test
-      # Behavior gate: drive the real built bundles through Chromium (both
-      # connect journeys, locale, white-label theming, multi-domain, resume).
-      - name: Install Chromium for the widget sim
-        run: npx playwright@1.54.1 install --with-deps chromium
-      - run: pnpm --filter "@customdomain/widget" sim
+      # The widget's browser simulation runs in the product repository, where the
+      # widget is built; here test/protocol.test.mjs checks every message in the
+      # pinned protocol/protocol.json reaches the host.

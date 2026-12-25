@@ -9,7 +9,7 @@
  * GUARDRAIL: this only ADDS the alias surface. Both namespaces stay live —
  * `window.customdomain` / `customdomain:*` are never touched or removed.
  */
-import type { CustomDomain, OpenConfig, DNSRecord, CheckDomainResult, CheckRecordsResult } from "./index";
+import type { CustomDomain, OpenConfig, DNSRecord, CheckDomainResult, CheckRecordsResult } from "./index.js";
 
 /**
  * Native event → Entri alias. The detail object is re-dispatched verbatim,

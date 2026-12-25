@@ -20,7 +20,7 @@
  * but packages/widget is not a dependency of the SDK and pulling it in would
  * move this package's emitted `dist` layout.)
  */
-import type { WhiteLabel } from "./index";
+import type { WhiteLabel } from "./index.js";
 
 /** The key names packages/widget/src/theme.ts:214-261 accepts. */
 type WidgetWhiteLabelKeys =

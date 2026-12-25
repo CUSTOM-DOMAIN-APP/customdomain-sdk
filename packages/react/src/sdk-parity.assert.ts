@@ -16,6 +16,8 @@
 import type {
   CustomDomain,
   OpenConfig,
+  OpenUrlDetail as SdkOpenUrlDetail,
+  PaneDetail as SdkPaneDetail,
   PurchaseInitiated as SdkPurchaseInitiated,
   RemovedResult as SdkRemovedResult,
   SuccessResult as SdkSuccessResult,
@@ -23,6 +25,8 @@ import type {
 } from "customdomain-js";
 import type {
   CustomdomainEventHandlers,
+  OpenUrlDetail,
+  PaneDetail,
   PurchaseInitiated,
   RemovedResult,
   SetupType,
@@ -30,7 +34,7 @@ import type {
   TokenRequest,
   UseCustomdomainOptions,
   UseCustomdomainResult,
-} from "./index";
+} from "./index.js";
 
 /** Compiles only when A and B are mutually assignable. */
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
@@ -118,7 +122,22 @@ const _getTokenAsOverride: NonNullable<Parameters<UseCustomdomainResult["open"]>
 };
 const _reasonsAreTheWidgets: Exact<TokenRequest["reason"], "expired" | "bind"> = true;
 
+// Native and navigation events (open-url, pane, review, resume): the SDK's callbacks reach a React host
+// through the options (they are OpenConfig members), and their detail types are the SDK's, re-exported.
+const _openUrlIsReExported: Exact<OpenUrlDetail, SdkOpenUrlDetail> = true;
+const _paneIsReExported: Exact<PaneDetail, SdkPaneDetail> = true;
+const _openUrlInOptions: Has<UseCustomdomainOptions, "onOpenUrl"> = true;
+const _paneInOptions: Has<UseCustomdomainOptions, "onPane"> = true;
+const _reviewInOptions: Has<UseCustomdomainOptions, "onReview"> = true;
+const _resumeInOptions: Has<UseCustomdomainOptions, "onResume"> = true;
+
 export type {};
+void _openUrlIsReExported;
+void _paneIsReExported;
+void _openUrlInOptions;
+void _paneInOptions;
+void _reviewInOptions;
+void _resumeInOptions;
 void _modeIsTheSdks;
 void _reconnectInOptions;
 void _reconnectAsOverride;
